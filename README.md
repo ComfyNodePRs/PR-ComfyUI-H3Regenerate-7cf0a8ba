@@ -61,7 +61,7 @@ It runs:
 1. Native Ref2VA draft with the Turbo model, saved as an AV latent checkpoint and a draft video.
 2. Learned upscale to 1440×2176 (checkpoint saved), with the draft's audio frozen by a zero noise mask.
 3. Refinement on the same model, without the base sigma shift: strict LoRA, MiniMax H3 Context Windows
-   (90 frames, 39 overlap: two windows over 141 frames), 1152×800 tiles with
+   (90 frames, 39 overlap: two windows over 141 frames), 800×1152 portrait tiles with
    128 px overlap, the published sigmas `0.909375, 0.857142…, 0.666666…, 0`,
    Euler, CFG 1 and its own noise seed.
 4. Concat AV Latent puts the draft's audio latent back unchanged. The audio is

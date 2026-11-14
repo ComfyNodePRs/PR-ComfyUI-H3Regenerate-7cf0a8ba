@@ -1272,15 +1272,15 @@
      ]
     }
    ],
-   "title": "Spatial tiles (fixed)",
+   "title": "Spatial tiles (fixed, portrait)",
    "properties": {
     "Node name for S&R": "H3RegenerateSpatialTiles",
     "cnr_id": "comfyui-h3regenerate",
     "ver": "0.1.0"
    },
    "widgets_values": [
-    1152,
     800,
+    1152,
     128
    ]
   },

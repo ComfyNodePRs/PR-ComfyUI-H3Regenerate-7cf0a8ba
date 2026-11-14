@@ -387,15 +387,15 @@
  "42": {
   "class_type": "H3RegenerateSpatialTiles",
   "_meta": {
-   "title": "Spatial tiles (fixed)"
+   "title": "Spatial tiles (fixed, portrait)"
   },
   "inputs": {
    "model": [
     "41",
     0
    ],
-   "tile_width": 1152,
-   "tile_height": 800,
+   "tile_width": 800,
+   "tile_height": 1152,
    "overlap": 128
   }
  },
