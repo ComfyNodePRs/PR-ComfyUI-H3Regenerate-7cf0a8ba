@@ -107,30 +107,44 @@ class RealCheckpoint(unittest.TestCase):
         self.assertNotIn("noise_mask", out)
         self.assertTrue(torch.isfinite(upscaled).all())
 
-    @unittest.skipUnless(UPSTREAM, "set LBH_UPSCALER_PATH to compare against the upstream implementation")
-    def test_matches_upstream_implementation(self):
+
+@unittest.skipUnless(UPSTREAM, "set LBH_UPSCALER_PATH to compare against the upstream implementation")
+class MatchesUpstream(unittest.TestCase):
+    """Our 2D port against LBH-123-AI's own implementation, on the same weights."""
+
+    @classmethod
+    def setUpClass(cls):
         spec = importlib.util.spec_from_file_location("lbh_upscaler_2d", os.path.join(UPSTREAM, "nodes", "minimax_h3_latent_upscaler_2d.py"))
-        lbh = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(lbh)
-        sd = checkpoint()
+        cls.lbh = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.lbh)
+
+    def compare(self, sd, frames, size_in, size_out):
         sd32 = {k: v.float() for k, v in sd.items()}
-        reference = lbh.VideoLatentResizer(
-            in_channels=24, in_blocks=12, out_blocks=12, channels=640, dropout=0.0, temporal_every=2,
-            use_multiscale_temporal=False, temporal_kernel=5, use_dual_scale=True, use_coord=False, use_se=False,
-            use_large_kernel=False, use_post_refine=False, embed_dim=128, tier_dim=32)
+        cfg = up.detect_config(sd32)
+        reference = self.lbh.VideoLatentResizer(
+            in_channels=24, in_blocks=cfg["in_blocks"], out_blocks=cfg["out_blocks"], channels=cfg["channels"],
+            dropout=0.0, temporal_every=2, use_multiscale_temporal=False, temporal_kernel=cfg["temporal_kernel"],
+            use_dual_scale=True, use_coord=False, use_se=False, use_large_kernel=False, use_post_refine=False,
+            embed_dim=cfg["embed_dim"], tier_dim=cfg["tier_dim"])
         reference.load_state_dict(sd32, strict=True)
         reference.eval()
         torch.manual_seed(2)
-        x = torch.randn(1, 24, 6, 4, 6)
-        size = (10, 14)  # 2.5x / 2.33x, a non-integer target like 768x1152 -> 1440x2176
-        mean, std = lbh._make_norm_tensors(x.device, x.dtype)
+        x = torch.randn((1, 24, frames) + size_in)
+        mean, std = self.lbh._make_norm_tensors(x.device, x.dtype)
         for sharpness in (1, 4):
             ours = up.build_model(sd32, sharpness=sharpness, patcher=False)
             with torch.inference_mode():
-                expected = reference._forward_full((x - mean) / std, size, tier=sharpness) * std + mean
-                actual = ours(x, (6,) + size)
+                expected = reference._forward_full((x - mean) / std, size_out, tier=sharpness) * std + mean
+                actual = ours(x, (frames,) + size_out)
             torch.testing.assert_close(actual, expected, rtol=1e-4, atol=1e-4)
 
+    def test_random_weights(self):
+        # 2.5x / 2.33x, a non-integer target like 768x1152 -> 1440x2176
+        self.compare(tiny_state_dict(), 6, (4, 6), (10, 14))
+
+    @unittest.skipUnless(CHECKPOINT, "set H3_2D_UPSCALER to the 2d_conv_v1 checkpoint")
+    def test_real_checkpoint(self):
+        self.compare(checkpoint(), 6, (4, 6), (10, 14))
 
 if __name__ == "__main__":
     unittest.main()
