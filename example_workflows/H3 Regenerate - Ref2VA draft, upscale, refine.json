@@ -197,7 +197,7 @@
    ],
    "size": [
     440,
-    84
+    108
    ],
    "flags": {},
    "order": 5,
@@ -226,7 +226,8 @@
     "ver": "0.45.0"
    },
    "widgets_values": [
-    "h3-regenerate-reference.png"
+    "h3-regenerate-reference.png",
+    "image"
    ]
   },
   {
@@ -882,6 +883,34 @@
      "name": "video",
      "type": "VIDEO",
      "link": 23
+    },
+    {
+     "localized_name": "title",
+     "name": "title",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "artist",
+     "name": "artist",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "comment",
+     "name": "comment",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "lyrics",
+     "name": "lyrics",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
     }
    ],
    "outputs": [
@@ -914,11 +943,7 @@
     "auto",
     "medium",
     "opus",
-    128,
-    null,
-    null,
-    null,
-    null
+    128
    ]
   },
   {
@@ -1267,7 +1292,7 @@
    ],
    "size": [
     440,
-    420
+    444
    ],
    "flags": {},
    "order": 23,
@@ -1359,6 +1384,7 @@
    },
    "widgets_values": [
     0,
+    "fixed",
     "2K",
     "release 3 steps",
     0.7,
@@ -1377,7 +1403,7 @@
    "type": "PreviewAny",
    "pos": [
     2260,
-    752
+    776
    ],
    "size": [
     440,
@@ -1415,7 +1441,7 @@
    "type": "BasicGuider",
    "pos": [
     2260,
-    1072
+    1096
    ],
    "size": [
     440,
@@ -1461,7 +1487,7 @@
    "type": "KSamplerSelect",
    "pos": [
     2260,
-    1240
+    1264
    ],
    "size": [
     440,
@@ -1496,7 +1522,7 @@
    "type": "SamplerCustomAdvanced",
    "pos": [
     2260,
-    1384
+    1408
    ],
    "size": [
     440,
@@ -1825,6 +1851,34 @@
      "name": "video",
      "type": "VIDEO",
      "link": 53
+    },
+    {
+     "localized_name": "title",
+     "name": "title",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "artist",
+     "name": "artist",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "comment",
+     "name": "comment",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "lyrics",
+     "name": "lyrics",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
     }
    ],
    "outputs": [
@@ -1857,11 +1911,7 @@
     "auto",
     "medium",
     "opus",
-    128,
-    null,
-    null,
-    null,
-    null
+    128
    ]
   }
  ],
@@ -2299,7 +2349,7 @@
     0,
     0,
     480,
-    1040
+    1064
    ],
    "color": "#35536e",
    "flags": {}
@@ -2347,7 +2397,7 @@
     2240,
     0,
     480,
-    1624
+    1648
    ],
    "color": "#663f3f",
    "flags": {}

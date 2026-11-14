@@ -117,7 +117,7 @@ class H3RegeneratePlan:
         return {"required": {
             "model": ("MODEL", {"tooltip": "The refiner model, after the H3 Regenerate LoRA Loader."}),
             "draft": ("LATENT", {"tooltip": "The draft H3 AV latent, before upscaling. Its size and length set the plan."}),
-            "seed": ("INT", {"default": 0, "min": 0, "max": 0xffffffffffffffff,
+            "seed": ("INT", {"default": 0, "min": 0, "max": 0xffffffffffffffff, "control_after_generate": True,
                              "tooltip": "The workflow's seed, also used by draft sampling. Refinement noise uses seed + 1."}),
             "target": (list(TARGETS), {"default": "2K",
                                        "tooltip": "Short edge after upscaling: 1080p = 1088, 2K = 1440, 4K = 2176 px. The draft's aspect is kept on the 32 px grid; crop after decode if needed."}),
