@@ -62,6 +62,30 @@ class Layout(unittest.TestCase):
             torch.testing.assert_close(chunked(x, (17, 6, 8)), whole(x, (17, 6, 8)), rtol=1e-5, atol=1e-5)
         self.assertGreater(len(chunked.chunks(17)), 1)
 
+    def test_layers_with_weights_created_at_load(self):
+        # comfy.ops Linear creates its weights at load under dynamic VRAM, so its state_dict starts without them
+        class LazyLinear(torch.nn.Module):
+            def __init__(self, in_features, out_features, bias=True, dtype=None, device=None):
+                super().__init__()
+                self.weight = self.bias = None
+
+            def _load_from_state_dict(self, state_dict, prefix, *args):
+                self.weight = torch.nn.Parameter(state_dict[prefix + "weight"].clone())
+                self.bias = torch.nn.Parameter(state_dict[prefix + "bias"].clone())
+
+            def forward(self, x):
+                return torch.nn.functional.linear(x, self.weight, self.bias)
+
+        class LazyOps(up.TorchOps):
+            Linear = LazyLinear
+
+        sd = tiny_state_dict()
+        lazy = up.build_model(sd, patcher=False, operations=LazyOps)
+        plain = up.build_model(sd, patcher=False)
+        x = torch.randn(1, 24, 3, 3, 4)
+        with torch.inference_mode():
+            torch.testing.assert_close(lazy(x, (3, 6, 8)), plain(x, (3, 6, 8)))
+
     def test_refuses_downscaling(self):
         model = up.build_model(tiny_state_dict(), patcher=False)
         with self.assertRaisesRegex(ValueError, "only enlarges"):

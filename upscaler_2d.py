@@ -208,7 +208,21 @@ def file_sha256(path, chunk=1 << 23):
     return digest.hexdigest()
 
 
-def build_model(sd, sharpness=1, chunk_frames=0, dtype=torch.float32, patcher=True):
+class TorchOps:
+    """Plain PyTorch layers, for the reference layout the checkpoint must match."""
+    GroupNorm = nn.GroupNorm
+    Conv2d = nn.Conv2d
+    Conv3d = nn.Conv3d
+    Linear = nn.Linear
+
+
+def expected_keys(config):
+    # comfy.ops layers can create their weights lazily at load, so their state_dict is not the layout
+    with torch.device("meta"):
+        return MiniMaxH3LatentUpscaler2D(**config, operations=TorchOps).state_dict().keys()
+
+
+def build_model(sd, sharpness=1, chunk_frames=0, dtype=torch.float32, patcher=True, operations=None):
     """A validated 2D upscaler, wrapped in a CoreModelPatcher unless patcher is False."""
     import comfy.model_management
     import comfy.model_patcher
@@ -216,12 +230,12 @@ def build_model(sd, sharpness=1, chunk_frames=0, dtype=torch.float32, patcher=Tr
     config = detect_config(sd)
     if not config["tier_dim"] and sharpness != 1:
         raise ValueError("This 2D upscaler checkpoint has no sharpness tiers; use sharpness 1")
-    model = MiniMaxH3LatentUpscaler2D(**config, sharpness=sharpness, chunk_frames=chunk_frames, dtype=dtype,
-                                      operations=comfy.ops.disable_weight_init)
-    expected = model.state_dict().keys()
+    expected = expected_keys(config)
     missing, unexpected = sorted(expected - sd.keys()), sorted(sd.keys() - expected)
     if missing or unexpected:
         raise ValueError("Unsupported H3 2D upscaler layout: missing {} unexpected {}".format(missing[:4], unexpected[:4]))
+    model = MiniMaxH3LatentUpscaler2D(**config, sharpness=sharpness, chunk_frames=chunk_frames, dtype=dtype,
+                                      operations=operations or comfy.ops.disable_weight_init)
     if not patcher:
         model.load_state_dict(sd, strict=True)
         return model.eval()
