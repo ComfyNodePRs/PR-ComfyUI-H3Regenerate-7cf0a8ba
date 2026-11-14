@@ -1,0 +1,126 @@
+name: CI and release
+
+# Every push and pull request runs the checks. A pushed v* tag also publishes
+# to the Comfy Registry after the checks pass.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  COMFY_CLI_VERSION: "1.23.0"
+  RUFF_VERSION: "0.17.2"
+  # Oldest ComfyUI this pack declares in requires-comfyui. v0.44.0 is the first
+  # release with MiniMax H3 Context Windows, MiniMax H3 Latent Upscale With
+  # Model and the H3 guide/denoise-mask handling the pack builds on.
+  COMFYUI_REF: v0.44.0
+  # The example workflow saves with Video Finish's VideoFinishSaveVideo.
+  VIDEOFINISH_REF: 92d0f8b16bd104784bda8dfe6cbae8852dd39392
+  # The 2D upscaler port is compared against LBH-123-AI's implementation.
+  LBH_UPSCALER_REF: f34cadb
+
+jobs:
+  checks:
+    timeout-minutes: 5
+    name: Metadata, lint and security scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Tag matches pyproject version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match pyproject version $version"
+            exit 1
+          fi
+      - name: Registry metadata (comfy node validate)
+        run: |
+          pip install "comfy-cli==$COMFY_CLI_VERSION" "ruff==$RUFF_VERSION"
+          comfy --skip-prompt --no-enable-telemetry env
+          comfy node validate
+      - name: Security scan as errors
+        # comfy-cli only warns about exec, eval and one-line multi-statements
+        # for now and says these will become errors; fail on them already.
+        run: ruff check . --select S102,S307,E702
+      - name: Lint
+        run: ruff check . --select E9,F
+
+  comfyui:
+    timeout-minutes: 15
+    name: ComfyUI ${{ matrix.python }} (CPU) · tests and template load
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: pack
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install ComfyUI with CPU PyTorch, Video Finish and the upstream 2D upscaler
+        run: |
+          git clone --depth 1 --branch "$COMFYUI_REF" https://github.com/Comfy-Org/ComfyUI.git comfyui
+          pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -r comfyui/requirements.txt
+          cp -r pack comfyui/custom_nodes/ComfyUI-H3Regenerate
+          videofinish=comfyui/custom_nodes/ComfyUI-VideoFinish
+          git init -q "$videofinish"
+          git -C "$videofinish" fetch -q --depth 1 https://github.com/bno84/ComfyUI-VideoFinish.git "$VIDEOFINISH_REF"
+          git -C "$videofinish" checkout -q FETCH_HEAD
+          git clone -q https://github.com/LBH-123-AI/Comfyui_Minimax_h3_latent_Upscaler.git lbh
+          git -C lbh checkout -q "$LBH_UPSCALER_REF"
+      - name: Unit and integration tests
+        # The checks on real weights skip here; the upstream comparison runs on random weights.
+        working-directory: comfyui/custom_nodes/ComfyUI-H3Regenerate
+        env:
+          PYTHONPATH: ${{ github.workspace }}/comfyui
+          LBH_UPSCALER_PATH: ${{ github.workspace }}/lbh
+        run: python -m unittest discover -s tests -v
+      - name: Start ComfyUI and check the pack and template
+        run: >
+          python pack/.github/scripts/comfyui_smoke.py comfyui
+          --pack ComfyUI-H3Regenerate --cnr-id comfyui-h3regenerate
+          --dependency comfyui-videofinish=ComfyUI-VideoFinish
+          --node H3RegenerateUpscaleModelLoader2D --node H3RegenerateLoraLoader
+          --node H3RegenerateSpatialTiles --node H3RegeneratePlanReport
+          --node H3SaveAVLatent --node H3LoadAVLatent
+          --node MiniMaxH3ContextWindows --node MiniMaxH3LatentUpscaleWithModel
+          --node VideoFinishSaveVideo
+          --route /api/workflow_templates
+          --workflow "pack/example_workflows/H3 Regenerate - Ref2VA draft, upscale, refine.json"
+
+  publish:
+    timeout-minutes: 5
+    name: Publish to the Comfy Registry
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [checks, comfyui]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Changelog from the tag message
+        run: |
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          git for-each-ref "refs/tags/$GITHUB_REF_NAME" --format='%(contents:subject)%0a%0a%(contents:body)' > changelog.md
+          cat changelog.md
+      - name: Publish
+        env:
+          REGISTRY_ACCESS_TOKEN: ${{ secrets.REGISTRY_ACCESS_TOKEN }}
+        run: |
+          pip install "comfy-cli==$COMFY_CLI_VERSION"
+          comfy --skip-prompt --no-enable-telemetry env
+          comfy node publish --token "$REGISTRY_ACCESS_TOKEN" --changelog-file changelog.md

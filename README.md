@@ -17,6 +17,13 @@ lists every window and tile with a hash, so runs can be compared.
 Everything except these nodes is core ComfyUI: Ref2VA conditioning, sampling,
 the learned upscale node, temporal context windows and AV latent handling.
 
+## Install
+
+Requires ComfyUI **0.44.0+**, the first release with MiniMax H3 Context
+Windows and MiniMax H3 Latent Upscale With Model, and
+[Video Finish](https://github.com/bno84/ComfyUI-VideoFinish) for the example
+workflow's saver.
+
 ## Nodes
 
 - **Load H3 2D Latent Upscale Model**: loads LBH-123-AI's

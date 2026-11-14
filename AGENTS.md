@@ -24,4 +24,8 @@ Run the tests on CPU with ComfyUI on `PYTHONPATH`:
 `H3_2D_UPSCALER` (2D checkpoint), `LBH_UPSCALER_PATH` (upstream checkout,
 compared output) and `H3_REFINER_LORA` (converted LoRA).
 
+CI tests the oldest supported ComfyUI, `COMFYUI_REF` in `.github/workflows/ci.yml`,
+matching `requires-comfyui` in `pyproject.toml`. Raise both together when
+using newer core APIs.
+
 Publishing and remote pushes require user authorization.
