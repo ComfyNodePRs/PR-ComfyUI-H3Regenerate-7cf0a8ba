@@ -46,7 +46,9 @@ the learned upscale node, temporal context windows and AV latent handling.
 
 ## Workflow
 
-`example_workflows/h3-regenerate-ref2va.api.json` is a complete API-format graph:
+Open **H3 Regenerate - Ref2VA draft, upscale, refine** under **ComfyUI-H3Regenerate** in the
+template browser. `example_workflows/api/` has the same graph in API format, for scripted submission.
+It runs:
 
 1. Native Ref2VA draft with the base (Turbo) model, saved as an AV latent checkpoint and a draft video.
 2. Learned upscale to 1440×2176 (checkpoint saved), with the draft's audio frozen by a zero noise mask.
