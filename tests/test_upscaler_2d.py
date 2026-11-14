@@ -86,6 +86,16 @@ class Layout(unittest.TestCase):
         with torch.inference_mode():
             torch.testing.assert_close(lazy(x, (3, 6, 8)), plain(x, (3, 6, 8)))
 
+    def test_weights_offloaded_from_the_compute_device(self):
+        # dynamic VRAM keeps comfy.ops weights off the compute device and casts them per call;
+        # meta activations with CPU weights catch any tensor still made on the weights' device
+        import comfy.ops
+        model = up.build_model(tiny_state_dict(), patcher=False, operations=comfy.ops.manual_cast)
+        x = torch.randn(1, 24, 3, 3, 4, device="meta")
+        with torch.inference_mode():
+            out = model(x, (3, 6, 8))
+        self.assertEqual((out.device.type, tuple(out.shape)), ("meta", (1, 24, 3, 6, 8)))
+
     def test_refuses_downscaling(self):
         model = up.build_model(tiny_state_dict(), patcher=False)
         with self.assertRaisesRegex(ValueError, "only enlarges"):

@@ -152,10 +152,10 @@ class MiniMaxH3LatentUpscaler2D(nn.Module):
         channels = self.resizer.conv_in.out_channels
         return n * frames * channels * max(h * w, size[1] * size[2]) * 4 * self.dtype.itemsize
 
-    def embedding(self, scale_h, scale_w):
+    def embedding(self, scale_h, scale_w, device, dtype):
+        # on the activations' device: offloaded comfy.ops weights stay elsewhere and are cast per call
         values = [scale_h, scale_w] + ([self.sharpness - 1] if self.tier_dim else [])
-        weight = self.resizer.embed.linear[0].weight
-        return self.resizer.embed.linear(fourier_features(values).to(device=weight.device, dtype=weight.dtype))
+        return self.resizer.embed.linear(fourier_features(values).to(device=device, dtype=dtype))
 
     def _forward_frames(self, x, size, emb):
         b, _, t, h, w = x.shape
@@ -182,7 +182,7 @@ class MiniMaxH3LatentUpscaler2D(nn.Module):
         std = torch.tensor(LATENTS_STD, device=x.device, dtype=x.dtype).view(1, -1, 1, 1, 1)
         # trained on VAE latents normalized a second time with the same stats
         x = (x - mean) / std
-        emb = self.embedding(size[0] / h, size[1] / w)
+        emb = self.embedding(size[0] / h, size[1] / w, x.device, x.dtype)
         t = x.shape[2]
         out = torch.empty(x.shape[:3] + size, device=x.device, dtype=x.dtype)
         for t0, t1, a, b in self.chunks(t):
