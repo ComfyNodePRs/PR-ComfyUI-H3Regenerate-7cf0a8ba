@@ -936,8 +936,8 @@
    "widgets_values": [
     "raw/video/h3-regenerate",
     "draft",
-    "mp4",
-    "h265",
+    "webm",
+    "vp9",
     18,
     0,
     "auto",
@@ -1904,8 +1904,8 @@
    "widgets_values": [
     "raw/video/h3-regenerate",
     "refined",
-    "mp4",
-    "h265",
+    "webm",
+    "vp9",
     18,
     0,
     "auto",

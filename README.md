@@ -90,7 +90,8 @@ It runs:
    then the plan with upstream's release sigmas, 2 windows overlapping by 12
    tokens and 2×2 tiles (800×1152, 128 px overlap), Euler, CFG 1.
 4. Concat AV Latent puts the draft's audio latent back unchanged. The audio is
-   decoded once and used for both videos.
+   decoded once and used for both videos, saved as WebM (VP9, Opus) for
+   browser playback.
 
 Replace the reference image and prompt. Plan settings and LoRA strength do not
 invalidate the draft in ComfyUI's cache; the seed does, since the draft uses
