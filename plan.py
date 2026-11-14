@@ -60,13 +60,18 @@ def temporal_windows(model_options, latent_t):
     return [list(w) for w in handler.context_schedule.func(latent_t, handler, model_options)], settings
 
 
-def resolve_plan(model, latent, steps=None):
+def resolve_plan(model, latent, steps=None, extra=None):
     video_shape, audio_shape = h3_shapes(latent)
+    return resolve_shapes(model.model_options, video_shape, audio_shape, steps, extra)
+
+
+def resolve_shapes(model_options, video_shape, audio_shape, steps=None, extra=None):
+    """The plan for latents of these shapes; extra holds further semantic settings (seed, sigmas) to hash."""
     _, _, latent_t, lat_h, lat_w = video_shape
     audio_t = audio_shape[-1]
     starts = pixel_starts(latent_t)
     edges = audio_edges(latent_t, audio_t)
-    windows, temporal = temporal_windows(model.model_options, latent_t)
+    windows, temporal = temporal_windows(model_options, latent_t)
     resolved_windows = []
     for w in windows:
         if w != list(range(w[0], w[-1] + 1)):
@@ -74,14 +79,14 @@ def resolve_plan(model, latent, steps=None):
         first, end = w[0], w[-1] + 1
         resolved_windows.append({"tokens": [first, end], "frames": [starts[first], starts[end]],
                                  "audio": [edges[first], edges[end]], "phase_aligned": first % 5 == 0})
-    spec = model.model_options.get(OPTIONS_KEY)
+    spec = model_options.get(OPTIONS_KEY)
     tiles = tile_grid(lat_h, lat_w, spec) if spec else [(0, lat_h, 0, lat_w)]
     resolved_tiles = [{"x": x * PIXELS_PER_LATENT, "y": y * PIXELS_PER_LATENT,
                        "width": w * PIXELS_PER_LATENT, "height": h * PIXELS_PER_LATENT} for y, h, x, w in tiles]
     plan = {
         "version": PLAN_VERSION,
-        "video_latent": list(video_shape),
-        "audio_latent": list(audio_shape),
+        "video_latent": [int(d) for d in video_shape],
+        "audio_latent": [int(d) for d in audio_shape],
         "frames": starts[-1],
         "size": [lat_w * PIXELS_PER_LATENT, lat_h * PIXELS_PER_LATENT],
         "temporal": temporal,
@@ -93,6 +98,7 @@ def resolve_plan(model, latent, steps=None):
     if steps is not None:
         plan["steps"] = steps
         plan["forwards"] = steps * plan["forwards_per_step"]
+    plan.update(extra or {})
     canonical = json.dumps(plan, sort_keys=True, separators=(",", ":"))
     plan["plan_sha256"] = hashlib.sha256(canonical.encode()).hexdigest()
     return plan

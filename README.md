@@ -10,12 +10,14 @@ Refine a finished MiniMax H3 video with the
 recipe: a learned latent upscale, then three Euler steps at CFG 1 with the
 refiner LoRA. The draft's audio is kept exactly.
 
-The sampling geometry is a fixed plan you set: temporal windows and spatial
-tiles never change with free memory or other running models. A Plan Report
-lists every window and tile with a hash, so runs can be compared.
+One **H3 Regenerate Plan** node turns a few named settings into the whole
+refinement plan: upscale size, noise schedule, refiner noise, temporal windows
+and spatial tiles. The plan is fixed by those settings and never changes with
+free memory or other running models. It is reported with a hash, so runs can
+be compared.
 
-Everything except these nodes is core ComfyUI: Ref2VA conditioning, sampling,
-the learned upscale node, temporal context windows and AV latent handling.
+Ref2VA conditioning, sampling, the learned upscale node, temporal context
+windows and AV latent handling are core ComfyUI.
 
 ## Install
 
@@ -26,6 +28,24 @@ workflow's saver.
 
 ## Nodes
 
+- **H3 Regenerate Plan**: takes the refiner model, the draft latent and the
+  workflow's seed, and outputs the model with windows and tiles applied, the
+  sigmas, the refiner noise, the upscale width and height, and a report.
+  - `target`: short edge after upscaling (1080p = 1088, 2K = 1440, 4K = 2176
+    px). The draft's aspect is kept on the 32 px grid, so a 768×1152 draft
+    becomes 1440×2176. Crop after decode if needed.
+  - `sigma_schedule`, `strength`, `steps`: the noise levels the refiner goes
+    through. Refining mixes noise into the upscaled draft up to `strength` (σ,
+    0 = clean, 1 = pure noise) and removes it again in `steps` passes. Lower
+    strength keeps more of the draft. `release 3 steps` is upstream's measured
+    default (0.909375, 0.857, 0.667, 0) and ignores the other two.
+    `shift-6 grid` derives the levels from strength and steps with upstream's
+    rule; upstream uses 0.7 with 2 steps, and 0.6 for a second 4K pass.
+  - `seed`: the draft samples with the seed, refinement with seed + 1.
+  - `windows`, `window_overlap`, `fuse_method`, `freenoise`: see Windows below.
+    The window length is derived from the count.
+  - `tile_columns`, `tile_rows`, `tile_overlap`: the tile size is derived from
+    the grid.
 - **Load H3 2D Latent Upscale Model**: loads LBH-123-AI's
   `minimax_h3_latent_upscaler_2d_conv_v1` for the core **MiniMax H3 Latent
   Upscale With Model** node, which only loads the 3D checkpoint itself.
@@ -38,15 +58,11 @@ workflow's saver.
   work: according to its author, the Turbo/Sharp parts merged into the refiner
   LoRA change only 1-11% of some weights. Patches already on the model are
   counted in the report.
-- **H3 Regenerate Spatial Tiles**: runs every H3 forward on a fixed grid of
-  overlapping tiles and blends them at each step with linear ramps. Each tile
-  gets the same references and the window's whole audio. Keyframe guides
-  encoded at the target size are cropped with the tile; guides at another
-  size are refused. Put it after core **MiniMax H3 Context Windows**; together
-  they run windows × tiles forwards per step.
-- **H3 Regenerate Plan Report**: lists the windows (latent tokens, frames,
-  audio frames) and tiles the model will sample a latent with, the forward
-  count, and a `plan_sha256`. It refuses step-dependent context schedules.
+- **H3 Regenerate Spatial Tiles** and **H3 Regenerate Plan Report**: the
+  low-level pieces of the plan, for setting tiles in pixels and windows with
+  the core **MiniMax H3 Context Windows** node yourself. The report lists the
+  windows and tiles a model will sample a latent with, and refuses
+  step-dependent context schedules.
 - **H3 Save AV Latent** / **H3 Load AV Latent**: lossless checkpoints of a joint
   video+audio latent with tensor hashes, which the core latent nodes cannot
   store. The loader lists `input/` and `output/latents/` and refuses a file
@@ -58,19 +74,39 @@ Open **H3 Regenerate - Ref2VA draft, upscale, refine** under **ComfyUI-H3Regener
 template browser. `example_workflows/api/` has the same graph in API format, for scripted submission.
 It runs:
 
-1. Native Ref2VA draft with the Turbo model, saved as an AV latent checkpoint and a draft video.
-2. Learned upscale to 1440×2176 (checkpoint saved), with the draft's audio frozen by a zero noise mask.
-3. Refinement on the same model, without the base sigma shift: strict LoRA, MiniMax H3 Context Windows
-   (90 frames, 39 overlap: two windows over 141 frames), 800×1152 portrait tiles with
-   128 px overlap, the published sigmas `0.909375, 0.857142…, 0.666666…, 0`,
-   Euler, CFG 1 and its own noise seed.
+1. Native Ref2VA draft with the Turbo model and the top-level seed, saved as
+   an AV latent checkpoint and a draft video.
+2. Learned upscale to the planned size, 1440×2176 for this draft (checkpoint
+   saved), with the draft's audio frozen by a zero noise mask.
+3. Refinement on the same model, without the base sigma shift: strict LoRA,
+   then the plan with upstream's release sigmas, 2 windows overlapping by 12
+   tokens and 2×2 tiles (800×1152, 128 px overlap), Euler, CFG 1.
 4. Concat AV Latent puts the draft's audio latent back unchanged. The audio is
    decoded once and used for both videos.
 
-Replace the reference image and prompt. Load a saved checkpoint with H3 Load
-AV Latent to refine again without re-running earlier stages. Refinement
-settings, its seed and LoRA strength are separate inputs, so changing them
-does not invalidate the draft in ComfyUI's cache.
+Replace the reference image and prompt. Plan settings and LoRA strength do not
+invalidate the draft in ComfyUI's cache; the seed does, since the draft uses
+it too. Load a saved checkpoint with H3 Load AV Latent to refine again without
+re-running earlier stages.
+
+## Windows
+
+H3 packs video into latent tokens: the first token of each 5-token chunk holds
+1 frame and the other four hold 4, so 5 tokens are 17 frames and 141 frames are
+42 tokens. Windows hold 5n + 2 tokens and overlap by 5m + 2, so each one starts
+on a chunk and the model sees it as an ordinary clip.
+
+With 2 windows overlapping by 12 tokens, a 42-token clip gets windows of 27
+tokens at [0, 27) and [15, 42). At every step each window is run through the
+model with its slice of the audio and noise, the predictions are blended in
+the overlap (`pyramid` weighs each window towards its centre), and the sampler
+steps on the result. Both sides of an overlap keep adjusting to each other,
+unlike continuation, where the earlier clip is final and pinned. `freenoise`
+correlates the starting noise of overlapping windows. Spatial tiles split each
+window's forward the same way, so a step costs windows × tiles forwards.
+
+Upstream refines a whole 124-frame clip in one window without tiles; windows
+and tiles here only save memory. `windows` 1 with a 1×1 grid matches upstream.
 
 For the 3D upscaler, use the core Load Latent Upscale Model with the 3D
 checkpoint instead; it runs the whole clip at once.
@@ -83,6 +119,9 @@ checkpoint instead; it runs the whole clip at once.
   core context windows on H3, so more weights may be offloaded than a single
   tile needs. This changes speed, never the plan.
 - ControlNet-style patches that read the full latent size are not tile-aware.
+- Upstream refines against encoded silence for the audio stream. This
+  workflow freezes the draft's own audio instead, which keeps the video
+  conditioned on the soundtrack.
 
 ## Licensing
 

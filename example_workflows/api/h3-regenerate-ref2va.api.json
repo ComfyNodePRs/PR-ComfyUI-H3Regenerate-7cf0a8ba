@@ -1,4 +1,13 @@
 {
+ "60": {
+  "class_type": "PrimitiveInt",
+  "_meta": {
+   "title": "Seed (draft = seed, refine = seed + 1)"
+  },
+  "inputs": {
+   "value": 873693159953914
+  }
+ },
  "1": {
   "class_type": "UNETLoader",
   "_meta": {
@@ -96,7 +105,10 @@
    "title": "Base noise"
   },
   "inputs": {
-   "noise_seed": 873693159953914
+   "noise_seed": [
+    "60",
+    0
+   ]
   }
  },
  "13": {
@@ -293,8 +305,14 @@
     "17",
     0
    ],
-   "width": 1440,
-   "height": 2176
+   "width": [
+    "41",
+    3
+   ],
+   "height": [
+    "41",
+    4
+   ]
   }
  },
  "32": {
@@ -368,64 +386,34 @@
   }
  },
  "41": {
-  "class_type": "MiniMaxH3ContextWindows",
+  "class_type": "H3RegeneratePlan",
   "_meta": {
-   "title": "Temporal windows (fixed)"
+   "title": "Refinement plan"
   },
   "inputs": {
    "model": [
     "40",
     0
    ],
-   "context_length": 90,
-   "context_overlap": 39,
+   "draft": [
+    "17",
+    0
+   ],
+   "seed": [
+    "60",
+    0
+   ],
+   "target": "2K",
+   "sigma_schedule": "release 3 steps",
+   "strength": 0.7,
+   "steps": 2,
+   "windows": 2,
+   "window_overlap": 12,
    "fuse_method": "pyramid",
    "freenoise": true,
-   "split_conds_to_windows": false
-  }
- },
- "42": {
-  "class_type": "H3RegenerateSpatialTiles",
-  "_meta": {
-   "title": "Spatial tiles (fixed, portrait)"
-  },
-  "inputs": {
-   "model": [
-    "41",
-    0
-   ],
-   "tile_width": 800,
-   "tile_height": 1152,
-   "overlap": 128
-  }
- },
- "43": {
-  "class_type": "ManualSigmas",
-  "_meta": {
-   "title": "Open-H3-Regenerate sigmas"
-  },
-  "inputs": {
-   "sigmas": "0.909375, 0.8571428571428571, 0.6666666666666666, 0"
-  }
- },
- "44": {
-  "class_type": "H3RegeneratePlanReport",
-  "_meta": {
-   "title": "Plan report"
-  },
-  "inputs": {
-   "model": [
-    "42",
-    0
-   ],
-   "latent": [
-    "35",
-    0
-   ],
-   "sigmas": [
-    "43",
-    0
-   ]
+   "tile_columns": 2,
+   "tile_rows": 2,
+   "tile_overlap": 128
   }
  },
  "45": {
@@ -435,18 +423,9 @@
   },
   "inputs": {
    "source": [
-    "44",
-    1
+    "41",
+    6
    ]
-  }
- },
- "46": {
-  "class_type": "RandomNoise",
-  "_meta": {
-   "title": "Refiner noise"
-  },
-  "inputs": {
-   "noise_seed": 864737320574860
   }
  },
  "47": {
@@ -456,7 +435,7 @@
   },
   "inputs": {
    "model": [
-    "42",
+    "41",
     0
    ],
    "conditioning": [
@@ -481,8 +460,8 @@
   },
   "inputs": {
    "noise": [
-    "46",
-    0
+    "41",
+    2
    ],
    "guider": [
     "47",
@@ -493,8 +472,8 @@
     0
    ],
    "sigmas": [
-    "43",
-    0
+    "41",
+    1
    ],
    "latent_image": [
     "35",

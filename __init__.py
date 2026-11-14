@@ -3,6 +3,7 @@
 from .av_latent import H3LoadAVLatent, H3SaveAVLatent
 from .lora import H3RegenerateLoraLoader
 from .plan import H3RegeneratePlanReport
+from .planner import H3RegeneratePlan
 from .tiles import H3RegenerateSpatialTiles
 from .upscaler_2d import H3RegenerateUpscaleModelLoader2D
 
@@ -10,6 +11,7 @@ from .upscaler_2d import H3RegenerateUpscaleModelLoader2D
 NODE_CLASS_MAPPINGS = {
     "H3RegenerateUpscaleModelLoader2D": H3RegenerateUpscaleModelLoader2D,
     "H3RegenerateLoraLoader": H3RegenerateLoraLoader,
+    "H3RegeneratePlan": H3RegeneratePlan,
     "H3RegenerateSpatialTiles": H3RegenerateSpatialTiles,
     "H3RegeneratePlanReport": H3RegeneratePlanReport,
     "H3SaveAVLatent": H3SaveAVLatent,
@@ -18,6 +20,7 @@ NODE_CLASS_MAPPINGS = {
 NODE_DISPLAY_NAME_MAPPINGS = {
     "H3RegenerateUpscaleModelLoader2D": "Load H3 2D Latent Upscale Model",
     "H3RegenerateLoraLoader": "H3 Regenerate LoRA Loader (strict)",
+    "H3RegeneratePlan": "H3 Regenerate Plan",
     "H3RegenerateSpatialTiles": "H3 Regenerate Spatial Tiles",
     "H3RegeneratePlanReport": "H3 Regenerate Plan Report",
     "H3SaveAVLatent": "H3 Save AV Latent",
