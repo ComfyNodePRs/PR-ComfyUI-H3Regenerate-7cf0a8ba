@@ -1,0 +1,27 @@
+"""H3 Regenerate: fixed-plan Open-H3-Regenerate-2K refinement around core MiniMax H3 nodes."""
+
+from .av_latent import H3LoadAVLatent, H3SaveAVLatent
+from .lora import H3RegenerateLoraLoader
+from .plan import H3RegeneratePlanReport
+from .tiles import H3RegenerateSpatialTiles
+from .upscaler_2d import H3RegenerateUpscaleModelLoader2D
+
+# Node IDs are stable; saved workflows refer to them.
+NODE_CLASS_MAPPINGS = {
+    "H3RegenerateUpscaleModelLoader2D": H3RegenerateUpscaleModelLoader2D,
+    "H3RegenerateLoraLoader": H3RegenerateLoraLoader,
+    "H3RegenerateSpatialTiles": H3RegenerateSpatialTiles,
+    "H3RegeneratePlanReport": H3RegeneratePlanReport,
+    "H3SaveAVLatent": H3SaveAVLatent,
+    "H3LoadAVLatent": H3LoadAVLatent,
+}
+NODE_DISPLAY_NAME_MAPPINGS = {
+    "H3RegenerateUpscaleModelLoader2D": "Load H3 2D Latent Upscale Model",
+    "H3RegenerateLoraLoader": "H3 Regenerate LoRA Loader (strict)",
+    "H3RegenerateSpatialTiles": "H3 Regenerate Spatial Tiles",
+    "H3RegeneratePlanReport": "H3 Regenerate Plan Report",
+    "H3SaveAVLatent": "H3 Save AV Latent",
+    "H3LoadAVLatent": "H3 Load AV Latent",
+}
+
+__all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]

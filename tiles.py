@@ -1,0 +1,158 @@
+"""Fixed spatial tiles for MiniMax H3, fused at every model call.
+
+A DIFFUSION_MODEL wrapper splits each H3 forward into a fixed grid of
+overlapping spatial crops, runs the unchanged model on each, and blends the
+video predictions with linear ramps across each overlap. The grid depends only
+on the latent size and the node's settings, never on free memory.
+
+Inside the core MiniMax H3 Context Windows, every temporal window is tiled the
+same way: windows x tiles forwards per sampling step. Each tile sees the
+model's own area-normalized positions, the same references, the whole
+window's audio, and its crop of any target-aligned keyframe guide and denoise
+mask. Audio predictions are averaged over the tiles.
+"""
+
+import comfy.patcher_extension
+
+WRAPPER_KEY = "H3RegenerateSpatialTiles"
+OPTIONS_KEY = "h3_regenerate_tiles"
+PIXELS_PER_LATENT = 16
+GRID = 32  # pixels; whole 2x2 DiT patches
+
+
+def axis_tiles(size, tile, overlap):
+    """Tile starts along one latent axis: evenly strided, the last one flush with the end.
+
+    Returns a list of (start, length). A tile of 0, or one covering the axis,
+    means a single full-size tile.
+    """
+    if tile <= 0 or tile >= size:
+        return [(0, size)]
+    stride = tile - overlap
+    if stride <= 0:
+        raise ValueError("tile overlap {} must be smaller than the tile {}".format(overlap, tile))
+    starts = list(range(0, size - tile, stride)) + [size - tile]
+    return [(s, tile) for s in starts]
+
+
+def axis_weights(tiles, size):
+    """Per tile, a list of blend weights: ramps across the overlap with each neighbour, 1 elsewhere."""
+    weights = []
+    for i, (start, length) in enumerate(tiles):
+        w = [1.0] * length
+        if i > 0:
+            prev_start, prev_len = tiles[i - 1]
+            n = prev_start + prev_len - start
+            for j in range(n):
+                w[j] = min(w[j], (j + 1) / (n + 1))
+        if i + 1 < len(tiles):
+            n = start + length - tiles[i + 1][0]
+            for j in range(n):
+                w[length - n + j] = min(w[length - n + j], (n - j) / (n + 1))
+        weights.append(w)
+    return weights
+
+
+def tile_grid(lat_h, lat_w, spec):
+    """Row-major tiles as (y, h, x, w) in latent units for a video latent of lat_h x lat_w."""
+    ys = axis_tiles(lat_h, spec["tile_height"] // PIXELS_PER_LATENT, spec["overlap"] // PIXELS_PER_LATENT)
+    xs = axis_tiles(lat_w, spec["tile_width"] // PIXELS_PER_LATENT, spec["overlap"] // PIXELS_PER_LATENT)
+    return [(y, h, x, w) for y, h in ys for x, w in xs]
+
+
+def validate_spec(tile_width, tile_height, overlap):
+    for name, value in (("tile_width", tile_width), ("tile_height", tile_height), ("overlap", overlap)):
+        if value % GRID:
+            raise ValueError("{} {} must be a multiple of {} pixels".format(name, value, GRID))
+    for name, value in (("tile_width", tile_width), ("tile_height", tile_height)):
+        if value and overlap >= value:
+            raise ValueError("overlap {} must be smaller than {} {}".format(overlap, name, value))
+    return {"tile_width": tile_width, "tile_height": tile_height, "overlap": overlap, "blend": "linear"}
+
+
+def _crop_payload(payload, y, h, x, w, full_hw):
+    """The payload for one tile: no prebuilt layout, keyframe guides cropped with the target."""
+    import comfy.model_base
+    out = {k: v for k, v in payload.items() if k != "layout"}
+    keyframes = payload.get("keyframes")
+    if keyframes:
+        cropped = []
+        for kf in keyframes:
+            kf = dict(kf)
+            latent = kf.get("latent")
+            if latent is not None:
+                if tuple(latent.shape[-2:]) != full_hw:
+                    raise ValueError("A keyframe guide of {}x{} latent does not match the {}x{} target; spatial tiles "
+                                     "can only crop guides encoded at the target size".format(
+                                         latent.shape[-1], latent.shape[-2], full_hw[1], full_hw[0]))
+                kf["latent"] = latent[..., y:y + h, x:x + w]
+            cropped.append(kf)
+        out["keyframes"] = cropped
+        out.update(comfy.model_base.MiniMaxH3._cond_latents(cropped, out.get("refs")))
+    return out
+
+
+class SpatialTiler:
+    def __init__(self, spec):
+        self.spec = spec
+
+    def __call__(self, executor, x, timestep, context, transformer_options={}, **kwargs):
+        import torch
+        video, audio, rest = x[0], x[1], list(x[2:])
+        lat_h, lat_w = video.shape[-2:]
+        tiles = tile_grid(lat_h, lat_w, self.spec)
+        if len(tiles) == 1:
+            return executor(x, timestep, context, transformer_options, **kwargs)
+        ys = sorted({(y, h) for y, h, _, _ in tiles})
+        xs = sorted({(x0, w) for _, _, x0, w in tiles})
+        wy = dict(zip(ys, axis_weights(ys, lat_h)))
+        wx = dict(zip(xs, axis_weights(xs, lat_w)))
+        payload = kwargs.get("minimax_payload") or {}
+        mask = kwargs.get("denoise_mask")
+        video_sum = torch.zeros(video.shape, device=video.device, dtype=torch.float32)
+        weight_sum = torch.zeros((lat_h, lat_w), device=video.device, dtype=torch.float32)
+        audio_sum = torch.zeros(audio.shape, device=audio.device, dtype=torch.float32)
+        for y, h, x0, w in tiles:
+            tile_kwargs = dict(kwargs)
+            tile_kwargs["minimax_payload"] = _crop_payload(payload, y, h, x0, w, (lat_h, lat_w))
+            if mask is not None:
+                tile_kwargs["denoise_mask"] = mask[..., y:y + h, x0:x0 + w]
+            out = executor([video[..., y:y + h, x0:x0 + w], audio] + rest, timestep, context,
+                           transformer_options, **tile_kwargs)
+            weight = (torch.tensor(wy[(y, h)], device=video.device)[:, None]
+                      * torch.tensor(wx[(x0, w)], device=video.device)[None, :])
+            video_sum[..., y:y + h, x0:x0 + w].addcmul_(out[0].float(), weight)
+            weight_sum[y:y + h, x0:x0 + w] += weight
+            audio_sum += out[1].float()
+        return [(video_sum / weight_sum).to(video.dtype), (audio_sum / len(tiles)).to(audio.dtype)]
+
+
+def apply_tiles(model, spec):
+    """A clone of model whose H3 forwards run on the fixed tile grid; replaces earlier tile settings."""
+    model = model.clone()
+    model.remove_wrappers_with_key(comfy.patcher_extension.WrappersMP.DIFFUSION_MODEL, WRAPPER_KEY)
+    model.add_wrapper_with_key(comfy.patcher_extension.WrappersMP.DIFFUSION_MODEL, WRAPPER_KEY, SpatialTiler(spec))
+    model.model_options[OPTIONS_KEY] = dict(spec)
+    return model
+
+
+class H3RegenerateSpatialTiles:
+    @classmethod
+    def INPUT_TYPES(cls):
+        size = {"min": 0, "max": 8192, "step": GRID}
+        return {"required": {
+            "model": ("MODEL",),
+            "tile_width": ("INT", {"default": 1152, **size, "tooltip": "Tile width in pixels; 0 or the full width disables horizontal tiling."}),
+            "tile_height": ("INT", {"default": 800, **size, "tooltip": "Tile height in pixels; 0 or the full height disables vertical tiling."}),
+            "overlap": ("INT", {"default": 128, "min": 0, "max": 4096, "step": GRID,
+                                "tooltip": "Overlap between neighbouring tiles in pixels, blended with linear ramps. The last tile in each direction sits flush with the edge, so its overlap can be larger."}),
+        }}
+
+    RETURN_TYPES = ("MODEL",)
+    FUNCTION = "patch"
+    CATEGORY = "model/patch/H3 Regenerate"
+    DESCRIPTION = ("Runs every MiniMax H3 forward on a fixed grid of overlapping spatial tiles and blends them each step. "
+                   "Combine with the core MiniMax H3 Context Windows for temporal windows. The grid never depends on free memory.")
+
+    def patch(self, model, tile_width, tile_height, overlap):
+        return (apply_tiles(model, validate_spec(tile_width, tile_height, overlap)),)

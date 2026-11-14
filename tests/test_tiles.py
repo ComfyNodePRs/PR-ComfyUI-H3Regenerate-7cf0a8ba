@@ -1,0 +1,140 @@
+import unittest
+
+import torch
+
+from common import module
+
+tiles = module("tiles")
+
+
+class AxisTiles(unittest.TestCase):
+    def test_single_tile_when_disabled_or_covering(self):
+        self.assertEqual(tiles.axis_tiles(50, 0, 8), [(0, 50)])
+        self.assertEqual(tiles.axis_tiles(50, 50, 8), [(0, 50)])
+        self.assertEqual(tiles.axis_tiles(50, 72, 8), [(0, 50)])
+
+    def test_last_tile_is_flush_and_covers(self):
+        # 2176 x 1440 px at 1152 x 800 tiles with 128 px overlap, as DaSiWa's tiled benchmark
+        for size, tile, overlap in ((136, 72, 8), (90, 50, 8), (90, 50, 0), (91, 10, 4)):
+            spans = tiles.axis_tiles(size, tile, overlap)
+            self.assertEqual(spans[0][0], 0)
+            self.assertEqual(spans[-1][0] + spans[-1][1], size)
+            covered = set()
+            for start, length in spans:
+                self.assertEqual(length, tile)
+                covered.update(range(start, start + length))
+            self.assertEqual(covered, set(range(size)))
+        self.assertEqual(tiles.axis_tiles(136, 72, 8), [(0, 72), (64, 72)])
+
+    def test_weights_are_positive_and_ramp_in_overlaps(self):
+        spans = tiles.axis_tiles(20, 8, 2)
+        weights = tiles.axis_weights(spans, 20)
+        for (start, length), w in zip(spans, weights):
+            self.assertEqual(len(w), length)
+            self.assertTrue(all(v > 0 for v in w))
+        self.assertEqual(weights[0][:6], [1.0] * 6)
+        self.assertLess(weights[0][-1], weights[0][-2])
+        self.assertLess(weights[1][0], weights[1][1])
+
+    def test_spec_validation(self):
+        with self.assertRaises(ValueError):
+            tiles.validate_spec(1150, 800, 128)
+        with self.assertRaises(ValueError):
+            tiles.validate_spec(1152, 128, 128)
+        self.assertEqual(tiles.validate_spec(0, 0, 0)["blend"], "linear")
+
+
+class SpatialTiler(unittest.TestCase):
+    def setUp(self):
+        self.calls = []
+        self.spec = tiles.validate_spec(tile_width=96, tile_height=64, overlap=32)  # 6x4 latent, overlap 2
+
+    def executor(self, x, timestep, context, transformer_options={}, **kwargs):
+        self.calls.append((tuple(x[0].shape), kwargs))
+        # pointwise in the video, so blended tiles must reproduce the untiled result exactly
+        return [x[0] * 2.0 + 1.0, x[1] * 3.0]
+
+    def run_tiler(self, video, audio, **kwargs):
+        return tiles.SpatialTiler(self.spec)(self.executor, [video, audio], torch.zeros(1), None, {}, **kwargs)
+
+    def test_pointwise_model_is_reproduced_exactly(self):
+        video = torch.randn(1, 24, 7, 10, 14)
+        audio = torch.randn(1, 32, 2, 11)
+        out = self.run_tiler(video, audio, minimax_payload={"layout": object(), "refs": []})
+        torch.testing.assert_close(out[0], video * 2.0 + 1.0)
+        torch.testing.assert_close(out[1], audio * 3.0)
+        self.assertEqual(len(self.calls), len(tiles.tile_grid(10, 14, self.spec)))
+        for shape, kwargs in self.calls:
+            self.assertEqual(shape[-2:], (4, 6))
+            self.assertNotIn("layout", kwargs["minimax_payload"])
+
+    def test_single_tile_passes_through_untouched(self):
+        video = torch.randn(1, 24, 2, 4, 6)
+        payload = {"layout": "kept"}
+        self.run_tiler(video, torch.randn(1, 32, 2, 3), minimax_payload=payload)
+        self.assertEqual(len(self.calls), 1)
+        self.assertIs(self.calls[0][1]["minimax_payload"], payload)
+
+    def test_keyframes_and_mask_are_cropped_with_the_tile(self):
+        video = torch.randn(1, 24, 2, 8, 6)
+        guide = torch.arange(8 * 6, dtype=torch.float32).view(1, 1, 1, 8, 6).expand(1, 24, 2, 8, 6)
+        mask = torch.rand(1, 1, 2, 8, 6)
+        refs = [{"kind": "image", "latent": torch.ones(1, 24, 1, 3, 3)}]
+        payload = {"keyframes": [{"resolved_frame_index": 0, "latent": guide}], "refs": refs}
+        self.run_tiler(video, torch.randn(1, 32, 2, 3), minimax_payload=payload, denoise_mask=mask)
+        self.assertEqual(len(self.calls), 3)  # rows 0-4, 2-6, 4-8
+        for (shape, kwargs), y in zip(self.calls, (0, 2, 4)):
+            kf = kwargs["minimax_payload"]["keyframes"][0]["latent"]
+            torch.testing.assert_close(kf, guide[..., y:y + 4, :])
+            torch.testing.assert_close(kwargs["denoise_mask"], mask[..., y:y + 4, :])
+            cond = kwargs["minimax_payload"]["cond_video_latents"]
+            self.assertIs(cond[0], kwargs["minimax_payload"]["keyframes"][0]["latent"])
+            self.assertIs(cond[1], refs[0]["latent"])
+        self.assertEqual(payload["keyframes"][0]["latent"].shape[-2:], (8, 6))  # caller's payload untouched
+
+    def test_keyframe_at_another_size_is_refused(self):
+        payload = {"keyframes": [{"resolved_frame_index": 0, "latent": torch.zeros(1, 24, 1, 4, 3)}]}
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            self.run_tiler(torch.randn(1, 24, 2, 8, 6), torch.randn(1, 32, 2, 3), minimax_payload=payload)
+
+
+class TinyH3Model(unittest.TestCase):
+    """The wrapper against the real MiniMaxH3Model forward, at toy size with random weights."""
+
+    def model(self):
+        import comfy.ops
+        from comfy.ldm.minimax.model import MiniMaxH3Model
+        torch.manual_seed(0)
+        model = MiniMaxH3Model(hidden_size=64, num_layers=1, token_refiner_num_layers=1, num_attention_heads=2,
+                               attention_head_dim=32, ffn_hidden_size=64, text_dim=16, timestep_input_dim=32,
+                               time_embed_hidden_size=64, time_embed_dim=32, rope_inv_freq_len=4,
+                               dtype=torch.float32, operations=comfy.ops.manual_cast)
+        for p in model.parameters():
+            torch.nn.init.normal_(p, std=0.02)
+        for name, b in model.named_buffers():
+            b.copy_(torch.rand_like(b))
+        return model.eval().requires_grad_(False)
+
+    def test_tiled_forward_runs_and_matches_shapes(self):
+        import comfy.patcher_extension
+        model = self.model()
+        torch.manual_seed(1)
+        video = torch.randn(1, 24, 7, 8, 12)
+        audio = torch.randn(1, 32, 2, 12)
+        context = model.preprocess_text_embeds(torch.randn(1, 5, 16))
+        timestep = torch.full((1,), 800.0)
+        options = {"wrappers": {comfy.patcher_extension.WrappersMP.DIFFUSION_MODEL: {
+            tiles.WRAPPER_KEY: [tiles.SpatialTiler(tiles.validate_spec(128, 96, 32))]}}}
+        refs = [{"kind": "image", "latent_h": 4, "latent_w": 4, "latent": torch.randn(1, 24, 1, 4, 4)}]
+        payload = {"refs": refs, "cond_video_latents": [refs[0]["latent"]], "cond_audio_latents": []}
+        with torch.inference_mode():
+            tiled = model.forward([video, audio], timestep, context, transformer_options=options, minimax_payload=payload)
+            plain = model.forward([video, audio], timestep, context, transformer_options={}, minimax_payload=payload)
+        self.assertEqual(tiled[0].shape, video.shape)
+        self.assertEqual(tiled[1].shape, audio.shape)
+        self.assertTrue(torch.isfinite(tiled[0]).all())
+        self.assertFalse(torch.equal(tiled[0], plain[0]))  # tiles really ran on crops
+
+
+if __name__ == "__main__":
+    unittest.main()

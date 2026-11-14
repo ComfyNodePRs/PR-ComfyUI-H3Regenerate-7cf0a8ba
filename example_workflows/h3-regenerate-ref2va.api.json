@@ -1,0 +1,615 @@
+{
+ "1": {
+  "class_type": "UNETLoader",
+  "_meta": {
+   "title": "Base model (Turbo)"
+  },
+  "inputs": {
+   "unet_name": "dasiwa_minimax_h3_ref2va_v5xs_pruned_graviton_turbo_int8_row-wise_convrot_runtime_mixed.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "2": {
+  "class_type": "UNETLoader",
+  "_meta": {
+   "title": "Refiner model (plain, no Turbo)"
+  },
+  "inputs": {
+   "unet_name": "dasiwa_minimax_h3_ref2va_v5xs_pruned_graviton_int8_row-wise_convrot_runtime_mixed.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "3": {
+  "class_type": "CLIPLoader",
+  "_meta": {
+   "title": "Text encoder"
+  },
+  "inputs": {
+   "clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+   "type": "minimax",
+   "device": "default"
+  }
+ },
+ "4": {
+  "class_type": "VAELoader",
+  "_meta": {
+   "title": "Video VAE"
+  },
+  "inputs": {
+   "vae_name": "vae/MiniMax-H3-video_vae_fp16.safetensors"
+  }
+ },
+ "5": {
+  "class_type": "VAELoader",
+  "_meta": {
+   "title": "Audio VAE"
+  },
+  "inputs": {
+   "vae_name": "minimax-h3/minimax_h3_audio_vae_fp32.safetensors"
+  }
+ },
+ "6": {
+  "class_type": "LoadImage",
+  "_meta": {
+   "title": "Reference <Picture 1>"
+  },
+  "inputs": {
+   "image": "h3-regenerate-reference.png"
+  }
+ },
+ "10": {
+  "class_type": "MiniMaxH3ReferenceToVideo",
+  "_meta": {
+   "title": "Ref2VA conditioning"
+  },
+  "inputs": {
+   "clip": [
+    "3",
+    0
+   ],
+   "vae": [
+    "4",
+    0
+   ],
+   "audio_vae": [
+    "5",
+    0
+   ],
+   "prompt": "S1 is the person in <Picture 1>. Describe the scene, motion and sound here.",
+   "width": 768,
+   "height": 1152,
+   "length": 141,
+   "ref_image_size": "match",
+   "ref_images.ref_image_0": [
+    "6",
+    0
+   ]
+  }
+ },
+ "11": {
+  "class_type": "MiniMaxH3SigmaShift",
+  "_meta": {
+   "title": "Base sigma shift"
+  },
+  "inputs": {
+   "model": [
+    "1",
+    0
+   ],
+   "shift_video": 10.0,
+   "shift_audio": 3.0
+  }
+ },
+ "12": {
+  "class_type": "RandomNoise",
+  "_meta": {
+   "title": "Base noise"
+  },
+  "inputs": {
+   "noise_seed": 873693159953914
+  }
+ },
+ "13": {
+  "class_type": "BasicGuider",
+  "_meta": {
+   "title": "Base guider"
+  },
+  "inputs": {
+   "model": [
+    "11",
+    0
+   ],
+   "conditioning": [
+    "10",
+    0
+   ]
+  }
+ },
+ "14": {
+  "class_type": "KSamplerSelect",
+  "_meta": {
+   "title": "Base sampler"
+  },
+  "inputs": {
+   "sampler_name": "res_multistep"
+  }
+ },
+ "15": {
+  "class_type": "BasicScheduler",
+  "_meta": {
+   "title": "Base schedule"
+  },
+  "inputs": {
+   "model": [
+    "11",
+    0
+   ],
+   "scheduler": "simple",
+   "steps": 8,
+   "denoise": 1.0
+  }
+ },
+ "16": {
+  "class_type": "SamplerCustomAdvanced",
+  "_meta": {
+   "title": "Base sampling"
+  },
+  "inputs": {
+   "noise": [
+    "12",
+    0
+   ],
+   "guider": [
+    "13",
+    0
+   ],
+   "sampler": [
+    "14",
+    0
+   ],
+   "sigmas": [
+    "15",
+    0
+   ],
+   "latent_image": [
+    "10",
+    1
+   ]
+  }
+ },
+ "17": {
+  "class_type": "H3SaveAVLatent",
+  "_meta": {
+   "title": "Checkpoint: draft"
+  },
+  "inputs": {
+   "samples": [
+    "16",
+    0
+   ],
+   "filename_prefix": "latents/h3/regenerate-draft"
+  }
+ },
+ "18": {
+  "class_type": "LTXVSeparateAVLatent",
+  "_meta": {
+   "title": "Split draft"
+  },
+  "inputs": {
+   "av_latent": [
+    "17",
+    0
+   ]
+  }
+ },
+ "19": {
+  "class_type": "VAEDecodeAudio",
+  "_meta": {
+   "title": "Draft audio (decoded once)"
+  },
+  "inputs": {
+   "samples": [
+    "18",
+    1
+   ],
+   "vae": [
+    "5",
+    0
+   ]
+  }
+ },
+ "20": {
+  "class_type": "VAEDecodeTiled",
+  "_meta": {
+   "title": "Decode draft video"
+  },
+  "inputs": {
+   "samples": [
+    "18",
+    0
+   ],
+   "vae": [
+    "4",
+    0
+   ],
+   "tile_size": 512,
+   "overlap": 64,
+   "temporal_size": 64,
+   "temporal_overlap": 8
+  }
+ },
+ "21": {
+  "class_type": "CreateVideo",
+  "_meta": {
+   "title": "Draft video"
+  },
+  "inputs": {
+   "images": [
+    "20",
+    0
+   ],
+   "audio": [
+    "19",
+    0
+   ],
+   "fps": 24.0
+  }
+ },
+ "22": {
+  "class_type": "VideoFinishSaveVideo",
+  "_meta": {
+   "title": "Save draft"
+  },
+  "inputs": {
+   "video": [
+    "21",
+    0
+   ],
+   "filename_prefix": "raw/video/h3-regenerate",
+   "suffix": "draft",
+   "container": "mp4",
+   "video_codec": "h265",
+   "crf": 18,
+   "video_bitrate_kbps": 0,
+   "bit_depth": "auto",
+   "preset": "medium",
+   "audio_codec": "opus",
+   "audio_bitrate_kbps": 128
+  }
+ },
+ "30": {
+  "class_type": "H3RegenerateUpscaleModelLoader2D",
+  "_meta": {
+   "title": "2D latent upscaler"
+  },
+  "inputs": {
+   "model_name": "minimax_h3_latent_upscaler_2d_conv_v1_fp16.safetensors",
+   "sharpness": 1,
+   "dtype": "auto",
+   "chunk_frames": 0
+  }
+ },
+ "31": {
+  "class_type": "MiniMaxH3LatentUpscaleWithModel",
+  "_meta": {
+   "title": "Learned latent upscale"
+  },
+  "inputs": {
+   "model": [
+    "30",
+    0
+   ],
+   "samples": [
+    "17",
+    0
+   ],
+   "width": 1440,
+   "height": 2176
+  }
+ },
+ "32": {
+  "class_type": "H3SaveAVLatent",
+  "_meta": {
+   "title": "Checkpoint: upscaled"
+  },
+  "inputs": {
+   "samples": [
+    "31",
+    0
+   ],
+   "filename_prefix": "latents/h3/regenerate-upscaled"
+  }
+ },
+ "33": {
+  "class_type": "SolidMask",
+  "_meta": {
+   "title": "Zero mask"
+  },
+  "inputs": {
+   "value": 0.0,
+   "width": 1,
+   "height": 1
+  }
+ },
+ "34": {
+  "class_type": "SetLatentNoiseMask",
+  "_meta": {
+   "title": "Freeze audio"
+  },
+  "inputs": {
+   "samples": [
+    "18",
+    1
+   ],
+   "mask": [
+    "33",
+    0
+   ]
+  }
+ },
+ "35": {
+  "class_type": "LTXVConcatAVLatent",
+  "_meta": {
+   "title": "Upscaled video + frozen audio"
+  },
+  "inputs": {
+   "video_latent": [
+    "32",
+    0
+   ],
+   "audio_latent": [
+    "34",
+    0
+   ]
+  }
+ },
+ "40": {
+  "class_type": "H3RegenerateLoraLoader",
+  "_meta": {
+   "title": "Refiner LoRA (strict)"
+  },
+  "inputs": {
+   "model": [
+    "2",
+    0
+   ],
+   "lora_name": "open_h3_regenerate_2k_native_svd_e0999_comfyui.safetensors",
+   "strength": 1.0
+  }
+ },
+ "41": {
+  "class_type": "MiniMaxH3ContextWindows",
+  "_meta": {
+   "title": "Temporal windows (fixed)"
+  },
+  "inputs": {
+   "model": [
+    "40",
+    0
+   ],
+   "context_length": 90,
+   "context_overlap": 39,
+   "fuse_method": "pyramid",
+   "freenoise": true,
+   "split_conds_to_windows": false
+  }
+ },
+ "42": {
+  "class_type": "H3RegenerateSpatialTiles",
+  "_meta": {
+   "title": "Spatial tiles (fixed)"
+  },
+  "inputs": {
+   "model": [
+    "41",
+    0
+   ],
+   "tile_width": 1152,
+   "tile_height": 800,
+   "overlap": 128
+  }
+ },
+ "43": {
+  "class_type": "ManualSigmas",
+  "_meta": {
+   "title": "Open-H3-Regenerate sigmas"
+  },
+  "inputs": {
+   "sigmas": "0.909375, 0.8571428571428571, 0.6666666666666666, 0"
+  }
+ },
+ "44": {
+  "class_type": "H3RegeneratePlanReport",
+  "_meta": {
+   "title": "Plan report"
+  },
+  "inputs": {
+   "model": [
+    "42",
+    0
+   ],
+   "latent": [
+    "35",
+    0
+   ],
+   "sigmas": [
+    "43",
+    0
+   ]
+  }
+ },
+ "45": {
+  "class_type": "PreviewAny",
+  "_meta": {
+   "title": "Plan summary"
+  },
+  "inputs": {
+   "source": [
+    "44",
+    1
+   ]
+  }
+ },
+ "46": {
+  "class_type": "RandomNoise",
+  "_meta": {
+   "title": "Refiner noise"
+  },
+  "inputs": {
+   "noise_seed": 864737320574860
+  }
+ },
+ "47": {
+  "class_type": "BasicGuider",
+  "_meta": {
+   "title": "Refiner guider (CFG 1)"
+  },
+  "inputs": {
+   "model": [
+    "42",
+    0
+   ],
+   "conditioning": [
+    "10",
+    0
+   ]
+  }
+ },
+ "48": {
+  "class_type": "KSamplerSelect",
+  "_meta": {
+   "title": "Refiner sampler"
+  },
+  "inputs": {
+   "sampler_name": "euler"
+  }
+ },
+ "49": {
+  "class_type": "SamplerCustomAdvanced",
+  "_meta": {
+   "title": "Refine"
+  },
+  "inputs": {
+   "noise": [
+    "46",
+    0
+   ],
+   "guider": [
+    "47",
+    0
+   ],
+   "sampler": [
+    "48",
+    0
+   ],
+   "sigmas": [
+    "43",
+    0
+   ],
+   "latent_image": [
+    "35",
+    0
+   ]
+  }
+ },
+ "50": {
+  "class_type": "LTXVConcatAVLatent",
+  "_meta": {
+   "title": "Refined video + draft audio"
+  },
+  "inputs": {
+   "video_latent": [
+    "49",
+    0
+   ],
+   "audio_latent": [
+    "18",
+    1
+   ]
+  }
+ },
+ "51": {
+  "class_type": "H3SaveAVLatent",
+  "_meta": {
+   "title": "Checkpoint: refined"
+  },
+  "inputs": {
+   "samples": [
+    "50",
+    0
+   ],
+   "filename_prefix": "latents/h3/regenerate-refined"
+  }
+ },
+ "52": {
+  "class_type": "LTXVSeparateAVLatent",
+  "_meta": {
+   "title": "Split refined"
+  },
+  "inputs": {
+   "av_latent": [
+    "51",
+    0
+   ]
+  }
+ },
+ "53": {
+  "class_type": "VAEDecodeTiled",
+  "_meta": {
+   "title": "Decode refined video"
+  },
+  "inputs": {
+   "samples": [
+    "52",
+    0
+   ],
+   "vae": [
+    "4",
+    0
+   ],
+   "tile_size": 512,
+   "overlap": 64,
+   "temporal_size": 64,
+   "temporal_overlap": 8
+  }
+ },
+ "54": {
+  "class_type": "CreateVideo",
+  "_meta": {
+   "title": "Refined video"
+  },
+  "inputs": {
+   "images": [
+    "53",
+    0
+   ],
+   "audio": [
+    "19",
+    0
+   ],
+   "fps": 24.0
+  }
+ },
+ "55": {
+  "class_type": "VideoFinishSaveVideo",
+  "_meta": {
+   "title": "Save refined"
+  },
+  "inputs": {
+   "video": [
+    "54",
+    0
+   ],
+   "filename_prefix": "raw/video/h3-regenerate",
+   "suffix": "refined",
+   "container": "mp4",
+   "video_codec": "h265",
+   "crf": 18,
+   "video_bitrate_kbps": 0,
+   "bit_depth": "auto",
+   "preset": "medium",
+   "audio_codec": "opus",
+   "audio_bitrate_kbps": 128
+  }
+ }
+}

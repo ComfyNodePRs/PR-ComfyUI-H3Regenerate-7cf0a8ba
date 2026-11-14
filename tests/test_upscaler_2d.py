@@ -1,0 +1,112 @@
+"""2D upscaler checks. The checkpoint tests need H3_2D_UPSCALER; the upstream
+comparison also needs LBH_UPSCALER_PATH, a checkout of
+LBH-123-AI/Comfyui_Minimax_h3_latent_Upscaler."""
+
+import importlib.util
+import os
+import unittest
+
+import torch
+
+from common import module
+
+up = module("upscaler_2d")
+CHECKPOINT = os.environ.get("H3_2D_UPSCALER")
+UPSTREAM = os.environ.get("LBH_UPSCALER_PATH")
+
+
+def checkpoint():
+    import comfy.utils
+    return comfy.utils.load_torch_file(CHECKPOINT, safe_load=True)
+
+
+def tiny_state_dict(tier_dim=32):
+    torch.manual_seed(0)
+    model = up.MiniMaxH3LatentUpscaler2D(channels=32, embed_dim=16, tier_dim=tier_dim, in_blocks=3, out_blocks=2,
+                                         dtype=torch.float32)
+    return {k: torch.randn_like(v) * 0.05 for k, v in model.state_dict().items()}
+
+
+class Layout(unittest.TestCase):
+    def test_detects_config(self):
+        cfg = up.detect_config(tiny_state_dict())
+        self.assertEqual(cfg, {"channels": 32, "embed_dim": 16, "tier_dim": 32, "temporal_kernel": 5,
+                               "in_blocks": 3, "out_blocks": 2})
+
+    def test_refuses_other_checkpoints(self):
+        with self.assertRaisesRegex(ValueError, "Not an H3 2D"):
+            up.detect_config({"conv_in.weight": torch.zeros(512, 24, 3, 3, 3)})
+        sd = tiny_state_dict()
+        sd["resizer.conv_in.weight"] = torch.zeros(32, 26, 3, 3)
+        with self.assertRaisesRegex(ValueError, "coordinate"):
+            up.detect_config(sd)
+        sd = tiny_state_dict()
+        sd["resizer.extra.weight"] = torch.zeros(1)
+        with self.assertRaisesRegex(ValueError, "unexpected"):
+            up.build_model(sd, patcher=False)
+
+    def test_tierless_checkpoint_refuses_sharpness(self):
+        with self.assertRaisesRegex(ValueError, "no sharpness"):
+            up.build_model(tiny_state_dict(tier_dim=0), sharpness=3, patcher=False)
+
+    def test_halo_is_the_temporal_receptive_field(self):
+        model = up.build_model(tiny_state_dict(), patcher=False)
+        self.assertEqual(model.temporal_halo, 2 * (2 + 1))  # ceil(3/2) + ceil(2/2) temporal convs, radius 2
+
+    def test_chunked_equals_whole_clip(self):
+        sd = tiny_state_dict()
+        whole = up.build_model(sd, patcher=False)
+        chunked = up.build_model(sd, chunk_frames=4, patcher=False)
+        x = torch.randn(1, 24, 17, 3, 4)
+        with torch.inference_mode():
+            torch.testing.assert_close(chunked(x, (17, 6, 8)), whole(x, (17, 6, 8)), rtol=1e-5, atol=1e-5)
+        self.assertGreater(len(chunked.chunks(17)), 1)
+
+    def test_refuses_downscaling(self):
+        model = up.build_model(tiny_state_dict(), patcher=False)
+        with self.assertRaisesRegex(ValueError, "only enlarges"):
+            model(torch.randn(1, 24, 2, 4, 4), (2, 2, 4))
+
+
+@unittest.skipUnless(CHECKPOINT, "set H3_2D_UPSCALER to the 2d_conv_v1 checkpoint")
+class RealCheckpoint(unittest.TestCase):
+    def test_native_upscale_node_runs_it_and_keeps_audio(self):
+        from comfy.nested_tensor import NestedTensor
+        from comfy_extras.nodes_minimax_h3 import MiniMaxH3LatentUpscaleWithModel
+        patcher = up.build_model(checkpoint(), dtype=torch.float32)
+        video, audio = torch.randn(1, 24, 2, 4, 6), torch.randn(1, 32, 2, 5)
+        latent = {"samples": NestedTensor((video, audio)), "noise_mask": torch.ones(1)}
+        out = MiniMaxH3LatentUpscaleWithModel.execute(patcher, latent, 192, 128)[0]
+        upscaled, kept = out["samples"].tensors
+        self.assertEqual(tuple(upscaled.shape), (1, 24, 2, 8, 12))
+        self.assertIs(kept, audio)
+        self.assertNotIn("noise_mask", out)
+        self.assertTrue(torch.isfinite(upscaled).all())
+
+    @unittest.skipUnless(UPSTREAM, "set LBH_UPSCALER_PATH to compare against the upstream implementation")
+    def test_matches_upstream_implementation(self):
+        spec = importlib.util.spec_from_file_location("lbh_upscaler_2d", os.path.join(UPSTREAM, "nodes", "minimax_h3_latent_upscaler_2d.py"))
+        lbh = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(lbh)
+        sd = checkpoint()
+        sd32 = {k: v.float() for k, v in sd.items()}
+        reference = lbh.VideoLatentResizer(
+            in_channels=24, in_blocks=12, out_blocks=12, channels=640, dropout=0.0, temporal_every=2,
+            use_multiscale_temporal=False, temporal_kernel=5, use_dual_scale=True, use_coord=False, use_se=False,
+            use_large_kernel=False, use_post_refine=False, embed_dim=128, tier_dim=32)
+        reference.load_state_dict(sd32, strict=True)
+        reference.eval()
+        torch.manual_seed(2)
+        x = torch.randn(1, 24, 6, 4, 6)
+        size = (10, 14)  # 2.5x / 2.33x, a non-integer target like 768x1152 -> 1440x2176
+        mean, std = lbh._make_norm_tensors(x.device, x.dtype)
+        for sharpness in (1, 4):
+            ours = up.build_model(sd32, sharpness=sharpness, patcher=False)
+            with torch.inference_mode():
+                expected = reference._forward_full((x - mean) / std, size, tier=sharpness) * std + mean
+                actual = ours(x, (6,) + size)
+            torch.testing.assert_close(actual, expected, rtol=1e-4, atol=1e-4)
+
+
+if __name__ == "__main__":
+    unittest.main()
