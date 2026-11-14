@@ -246,32 +246,63 @@ def build_model(sd, sharpness=1, chunk_frames=0, dtype=torch.float32, patcher=Tr
     return model_patcher
 
 
+def checkpoint_keys(path):
+    if path.lower().endswith((".safetensors", ".sft")):
+        import safetensors
+        with safetensors.safe_open(path, framework="pt", device="cpu") as fh:
+            return set(fh.keys())
+    import comfy.utils
+    return set(comfy.utils.load_torch_file(path, safe_load=True))
+
+
+def is_3d_checkpoint(path):
+    """The layout ComfyUI's Load Latent Upscale Model builds as MiniMaxH3LatentUpscaler."""
+    keys = checkpoint_keys(path)
+    return {"in_blocks.0.emb_layers.1.weight", "conv_in.weight", "in_blocks.1.dwconv.weight"} <= keys
+
+
+def load_3d(model_name, path, sharpness, dtype, chunk_frames):
+    """The 3D checkpoint through the core loader, unchanged; the 2D-only settings must stay at their defaults."""
+    from comfy_extras.nodes_hunyuan import LatentUpscaleModelLoader
+    unused = [name for name, value, default in (("sharpness", sharpness, 1), ("dtype", dtype, "auto"),
+                                                ("chunk_frames", chunk_frames, 0)) if value != default]
+    if unused:
+        raise ValueError("{} only apply to the 2D upscaler; set them to their defaults for the 3D checkpoint".format(
+            ", ".join(unused)))
+    model = LatentUpscaleModelLoader.execute(model_name).result[0]
+    report = "H3 3D latent upscaler (core loader) {} sha256={} dtype={}".format(
+        model_name, file_sha256(path), str(model.model_dtype()).removeprefix("torch."))
+    return (model, report)
+
+
 class H3RegenerateUpscaleModelLoader2D:
     @classmethod
     def INPUT_TYPES(cls):
         import folder_paths
         return {"required": {
             "model_name": (folder_paths.get_filename_list("latent_upscale_models"), {
-                "tooltip": "LBH-123-AI minimax_h3_latent_upscaler_2d_conv_v1 checkpoint. Load the 3D checkpoint with the core Load Latent Upscale Model node instead."}),
+                "tooltip": "MiniMax H3 latent upscaler. The 2D checkpoint (LBH-123-AI 2d_conv_v1) runs on this pack's port. The 3D checkpoint is loaded by ComfyUI's own loader, unchanged: it runs the whole clip in exact slabs, needs more memory and has no sharpness tiers."}),
             "sharpness": ("INT", {"default": 1, "min": 1, "max": SHARPNESS_TIERS,
-                                  "tooltip": "Upstream tier: 1 stays closest to the source (softest), 6 is sharpest."}),
+                                  "tooltip": "2D only. Upstream tier: 1 stays closest to the source (softest), 6 is sharpest."}),
             "dtype": (["auto"] + list(DTYPES), {"default": "auto",
-                                                 "tooltip": "Compute dtype. auto follows ComfyUI's VAE dtype choice for this device."}),
+                                                 "tooltip": "2D only. Compute dtype. auto follows ComfyUI's VAE dtype choice for this device, as the 3D loader always does."}),
             "chunk_frames": ("INT", {"default": 0, "min": 0, "max": 4096,
-                                     "tooltip": "Latent frames per slab, each run with its exact 24-frame temporal halo. Saves memory on long clips at extra compute; the result matches the whole-clip pass up to rounding. 0 runs the whole clip at once."}),
+                                     "tooltip": "2D only. Latent frames per slab, each run with its exact 24-frame temporal halo. Saves memory on long clips at extra compute; the result matches the whole-clip pass up to rounding. 0 runs the whole clip at once."}),
         }}
 
     RETURN_TYPES = ("LATENT_UPSCALE_MODEL", "STRING")
     RETURN_NAMES = ("upscale_model", "report")
     FUNCTION = "load"
     CATEGORY = "loaders/H3 Regenerate"
-    DESCRIPTION = ("Loads the MiniMax H3 2D latent upscaler for the core MiniMax H3 Latent Upscale With Model node. "
+    DESCRIPTION = ("Loads a MiniMax H3 latent upscaler, 2D or 3D, for the core MiniMax H3 Latent Upscale With Model node. "
                    "Fixed settings; no memory-dependent behaviour.")
 
     def load(self, model_name, sharpness, dtype, chunk_frames):
         import comfy.utils
         import folder_paths
         path = folder_paths.get_full_path_or_raise("latent_upscale_models", model_name)
+        if is_3d_checkpoint(path):
+            return load_3d(model_name, path, sharpness, dtype, chunk_frames)
         sd = comfy.utils.load_torch_file(path, safe_load=True)
         resolved = _resolve_dtype(dtype)
         model = build_model(sd, sharpness=sharpness, chunk_frames=chunk_frames, dtype=resolved)

@@ -18,7 +18,7 @@ NODE_CLASS_MAPPINGS = {
     "H3LoadAVLatent": H3LoadAVLatent,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "H3RegenerateUpscaleModelLoader2D": "Load H3 2D Latent Upscale Model",
+    "H3RegenerateUpscaleModelLoader2D": "Load H3 Latent Upscale Model (2D/3D)",
     "H3RegenerateLoraLoader": "H3 Regenerate LoRA Loader (strict)",
     "H3RegeneratePlan": "H3 Regenerate Plan",
     "H3RegenerateSpatialTiles": "H3 Regenerate Spatial Tiles",

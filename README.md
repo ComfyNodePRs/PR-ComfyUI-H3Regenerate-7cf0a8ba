@@ -46,12 +46,20 @@ workflow's saver.
     The window length is derived from the count.
   - `tile_columns`, `tile_rows`, `tile_overlap`: the tile size is derived from
     the grid.
-- **Load H3 2D Latent Upscale Model**: loads LBH-123-AI's
-  `minimax_h3_latent_upscaler_2d_conv_v1` for the core **MiniMax H3 Latent
-  Upscale With Model** node, which only loads the 3D checkpoint itself.
-  `sharpness` is the upstream tier (1 closest to the source, 6 sharpest).
-  `chunk_frames` runs long clips in slabs with the exact 24-frame temporal
-  halo; the result matches the whole-clip pass.
+- **Load H3 Latent Upscale Model (2D/3D)**: loads either MiniMax H3 latent
+  upscaler for the core **MiniMax H3 Latent Upscale With Model** node; pick it
+  by `model_name`.
+  - **2D** (LBH-123-AI `2d_conv_v1`, the example's default) runs on this pack's
+    port; the core loader does not read it. `sharpness` is the upstream tier
+    (1 closest to the source, 6 sharpest). `chunk_frames` runs long clips in
+    slabs with the exact 24-frame temporal halo; the result matches the
+    whole-clip pass.
+  - **3D** (`3d_conv_v1`, upstream's recipe) goes to the core loader
+    unchanged. ComfyUI runs it in 16-frame slabs that keep the clip-wide
+    normalization exact, so it fits where a whole-clip pass would not. For a
+    141-frame clip to 1440×2176, ComfyUI's own estimate is about 2.3 GB of
+    working memory at bf16, plus 0.7 GB of weights. It has no sharpness tiers,
+    and the 2D-only settings must stay at their defaults.
 - **H3 Regenerate LoRA Loader (strict)**: patches a clone of the plain H3 model.
   It fails if any LoRA layer does not match, so a Diffusers-keyed LoRA cannot
   silently refine without the refiner. Turbo and non-Turbo checkpoints both
@@ -108,8 +116,7 @@ window's forward the same way, so a step costs windows × tiles forwards.
 Upstream refines a whole 124-frame clip in one window without tiles; windows
 and tiles here only save memory. `windows` 1 with a 1×1 grid matches upstream.
 
-For the 3D upscaler, use the core Load Latent Upscale Model with the 3D
-checkpoint instead; it runs the whole clip at once.
+To use the 3D upscaler, select its checkpoint in the upscale loader.
 
 ## Caveats
 

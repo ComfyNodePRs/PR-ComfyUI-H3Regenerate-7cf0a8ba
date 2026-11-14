@@ -21,7 +21,7 @@ Do not add redundant Co-Authored-By lines for agents.
 
 Run the tests on CPU with ComfyUI on `PYTHONPATH`:
 `python -m unittest discover -s tests -v`. Optional checks use real files:
-`H3_2D_UPSCALER` (2D checkpoint), `LBH_UPSCALER_PATH` (upstream checkout,
+`H3_2D_UPSCALER` and `H3_3D_UPSCALER` (upscaler checkpoints), `LBH_UPSCALER_PATH` (upstream checkout,
 compared output) and `H3_REFINER_LORA` (converted LoRA).
 
 CI tests the oldest supported ComfyUI, `COMFYUI_REF` in `.github/workflows/ci.yml`,

@@ -1,5 +1,5 @@
-"""2D upscaler checks. The checkpoint tests need H3_2D_UPSCALER; the upstream
-comparison also needs LBH_UPSCALER_PATH, a checkout of
+"""Latent upscaler checks. The checkpoint tests need H3_2D_UPSCALER and
+H3_3D_UPSCALER; the upstream comparison needs LBH_UPSCALER_PATH, a checkout of
 LBH-123-AI/Comfyui_Minimax_h3_latent_Upscaler."""
 
 import importlib.util
@@ -12,6 +12,7 @@ from common import module
 
 up = module("upscaler_2d")
 CHECKPOINT = os.environ.get("H3_2D_UPSCALER")
+CHECKPOINT_3D = os.environ.get("H3_3D_UPSCALER")
 UPSTREAM = os.environ.get("LBH_UPSCALER_PATH")
 
 
@@ -117,6 +118,48 @@ class RealCheckpoint(unittest.TestCase):
         self.assertNotIn("noise_mask", out)
         self.assertTrue(torch.isfinite(upscaled).all())
 
+
+
+class LoaderNode(unittest.TestCase):
+    """The loader node on real checkpoints, both 2D and 3D, through the core upscale node."""
+
+    def node_load(self, path, **settings):
+        import folder_paths
+        folder_paths.add_model_folder_path("latent_upscale_models", os.path.dirname(path))
+        args = dict(sharpness=1, dtype="auto", chunk_frames=0)
+        args.update(settings)
+        return up.H3RegenerateUpscaleModelLoader2D().load(os.path.basename(path), **args)
+
+    def upscale(self, model):
+        from comfy.nested_tensor import NestedTensor
+        from comfy_extras.nodes_minimax_h3 import MiniMaxH3LatentUpscaleWithModel
+        torch.manual_seed(3)
+        video, audio = torch.randn(1, 24, 7, 4, 6), torch.randn(1, 32, 2, 12)
+        out = MiniMaxH3LatentUpscaleWithModel.execute(model, {"samples": NestedTensor((video, audio))}, 192, 128)[0]
+        upscaled, kept = out["samples"].tensors
+        self.assertEqual(tuple(upscaled.shape), (1, 24, 7, 8, 12))
+        self.assertIs(kept, audio)
+        self.assertTrue(torch.isfinite(upscaled).all())
+
+    @unittest.skipUnless(CHECKPOINT, "set H3_2D_UPSCALER")
+    def test_2d(self):
+        model, report = self.node_load(CHECKPOINT, sharpness=2)
+        self.assertIn("2D latent upscaler", report)
+        self.upscale(model)
+
+    @unittest.skipUnless(CHECKPOINT_3D, "set H3_3D_UPSCALER to the 3d_conv_v1 checkpoint")
+    def test_3d_goes_to_the_core_loader(self):
+        from comfy.ldm.minimax.latent_upscaler import MiniMaxH3LatentUpscaler
+        model, report = self.node_load(CHECKPOINT_3D)
+        self.assertIsInstance(model.model, MiniMaxH3LatentUpscaler)
+        self.assertIn("3D latent upscaler (core loader)", report)
+        self.upscale(model)
+
+    @unittest.skipUnless(CHECKPOINT_3D, "set H3_3D_UPSCALER to the 3d_conv_v1 checkpoint")
+    def test_3d_refuses_2d_only_settings(self):
+        for setting in (dict(sharpness=3), dict(dtype="fp16"), dict(chunk_frames=8)):
+            with self.assertRaisesRegex(ValueError, "only apply to the 2D"):
+                self.node_load(CHECKPOINT_3D, **setting)
 
 @unittest.skipUnless(UPSTREAM, "set LBH_UPSCALER_PATH to compare against the upstream implementation")
 class MatchesUpstream(unittest.TestCase):
