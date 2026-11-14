@@ -27,9 +27,10 @@ the learned upscale node, temporal context windows and AV latent handling.
   halo; the result matches the whole-clip pass.
 - **H3 Regenerate LoRA Loader (strict)**: patches a clone of the plain H3 model.
   It fails if any LoRA layer does not match, so a Diffusers-keyed LoRA cannot
-  silently refine without the refiner. It also fails if the model already has
-  patched weights. It cannot see Turbo merged into a checkpoint: connect a
-  non-Turbo checkpoint, because the refiner LoRA already contains Turbo/Sharp.
+  silently refine without the refiner. Turbo and non-Turbo checkpoints both
+  work: according to its author, the Turbo/Sharp parts merged into the refiner
+  LoRA change only 1-11% of some weights. Patches already on the model are
+  counted in the report.
 - **H3 Regenerate Spatial Tiles**: runs every H3 forward on a fixed grid of
   overlapping tiles and blends them at each step with linear ramps. Each tile
   gets the same references and the window's whole audio. Keyframe guides
@@ -50,9 +51,9 @@ Open **H3 Regenerate - Ref2VA draft, upscale, refine** under **ComfyUI-H3Regener
 template browser. `example_workflows/api/` has the same graph in API format, for scripted submission.
 It runs:
 
-1. Native Ref2VA draft with the base (Turbo) model, saved as an AV latent checkpoint and a draft video.
+1. Native Ref2VA draft with the Turbo model, saved as an AV latent checkpoint and a draft video.
 2. Learned upscale to 1440×2176 (checkpoint saved), with the draft's audio frozen by a zero noise mask.
-3. Refinement on the plain model: strict LoRA, MiniMax H3 Context Windows
+3. Refinement on the same model, without the base sigma shift: strict LoRA, MiniMax H3 Context Windows
    (90 frames, 39 overlap: two windows over 141 frames), 1152×800 tiles with
    128 px overlap, the published sigmas `0.909375, 0.857142…, 0.666666…, 0`,
    Euler, CFG 1 and its own noise seed.

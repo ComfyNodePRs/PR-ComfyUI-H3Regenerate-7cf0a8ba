@@ -2,8 +2,8 @@
 
 The core LoRA loaders log unmatched keys and continue, so a Diffusers-keyed
 Open-H3-Regenerate LoRA would silently refine without the refiner. This loader
-refuses partial matches and a model that already carries weight patches, which
-would double-apply the Turbo/Sharp parts merged into the refiner LoRA.
+refuses partial matches. Weight patches already on the model, such as a Turbo
+LoRA, are allowed and counted in the report.
 """
 
 import hashlib
@@ -61,7 +61,7 @@ class H3RegenerateLoraLoader:
     def INPUT_TYPES(cls):
         import folder_paths
         return {"required": {
-            "model": ("MODEL", {"tooltip": "Plain native MiniMax H3 model, straight from its loader. Keep Turbo/Sharp LoRAs on the base branch only."}),
+            "model": ("MODEL", {"tooltip": "Native MiniMax H3 model. Turbo and non-Turbo checkpoints both work."}),
             "lora_name": (folder_paths.get_filename_list("loras"), {
                 "tooltip": "Open-H3-Regenerate-2K LoRA converted to native H3 keys."}),
             "strength": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 2.0, "step": 0.05,
@@ -72,8 +72,8 @@ class H3RegenerateLoraLoader:
     RETURN_NAMES = ("model", "report")
     FUNCTION = "load"
     CATEGORY = "loaders/H3 Regenerate"
-    DESCRIPTION = ("Patches a clone of a plain MiniMax H3 model with the refiner LoRA. Fails when any LoRA layer "
-                   "does not match, or when the model already has weight patches.")
+    DESCRIPTION = ("Patches a clone of a MiniMax H3 model with the refiner LoRA. Fails when any LoRA layer "
+                   "does not match the model.")
 
     def load(self, model, lora_name, strength):
         import comfy.model_base
@@ -81,15 +81,12 @@ class H3RegenerateLoraLoader:
         import folder_paths
         if not isinstance(model.model, comfy.model_base.MiniMaxH3):
             raise ValueError("H3 Regenerate LoRA Loader needs a native MiniMax H3 model")
-        if model.patches:
-            raise ValueError("The model already has {} patched weights. Connect the plain model loader: the "
-                             "refiner LoRA already contains its Turbo/Sharp parts.".format(len(model.patches)))
         path = folder_paths.get_full_path_or_raise("loras", lora_name)
         patches = strict_patches(model, comfy.utils.load_torch_file(path, safe_load=True))
         patched = model.clone()
         applied = patched.add_patches(patches, strength)
         if len(applied) != len(patches):
             raise ValueError("Only {} of {} LoRA patches applied to the model".format(len(applied), len(patches)))
-        report = "H3 refiner LoRA {} sha256={} layers={} strength={:g}".format(
-            lora_name, file_sha256(path), len(patches), strength)
+        report = "H3 refiner LoRA {} sha256={} layers={} strength={:g} existing_patched_weights={}".format(
+            lora_name, file_sha256(path), len(patches), strength, len(model.patches))
         return (patched, report)

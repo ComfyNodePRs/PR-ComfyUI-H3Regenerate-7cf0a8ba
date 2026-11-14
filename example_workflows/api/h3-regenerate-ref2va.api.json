@@ -2,20 +2,10 @@
  "1": {
   "class_type": "UNETLoader",
   "_meta": {
-   "title": "Base model (Turbo)"
+   "title": "H3 model (Turbo; base and refiner)"
   },
   "inputs": {
    "unet_name": "dasiwa_minimax_h3_ref2va_v5xs_pruned_graviton_turbo_int8_row-wise_convrot_runtime_mixed.safetensors",
-   "weight_dtype": "default"
-  }
- },
- "2": {
-  "class_type": "UNETLoader",
-  "_meta": {
-   "title": "Refiner model (plain, no Turbo)"
-  },
-  "inputs": {
-   "unet_name": "dasiwa_minimax_h3_ref2va_v5xs_pruned_graviton_int8_row-wise_convrot_runtime_mixed.safetensors",
    "weight_dtype": "default"
   }
  },
@@ -370,7 +360,7 @@
   },
   "inputs": {
    "model": [
-    "2",
+    "1",
     0
    ],
    "lora_name": "open_h3_regenerate_2k_native_svd_e0999_comfyui.safetensors",
