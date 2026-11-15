@@ -93,6 +93,13 @@ It runs:
    decoded once and used for both videos, saved as WebM (VP9, Opus) for
    browser playback.
 
+Each stage is one native subgraph with all its settings promoted onto the
+node: models, draft, draft video, upscale, and refine with the final decode.
+Open a subgraph to see its nodes. The seed, reference image, LoRA loader, plan,
+plan summary and savers stay at the top level, so their uploads, reports and
+previews show. The draft subgraph also has optional `<Video 1>` and `<Audio 1>`
+reference sockets; open it to add more references.
+
 Replace the reference image and prompt. Plan settings and LoRA strength do not
 invalidate the draft in ComfyUI's cache; the seed does, since the draft uses
 it too. Load a saved checkpoint with H3 Load AV Latent to refine again without
