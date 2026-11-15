@@ -30,7 +30,8 @@ Requires ComfyUI **0.44.0+** and, for the example workflow's saver,
 
 ## Nodes
 
-Each node documents its inputs in its tooltips.
+Each node documents its inputs in its tooltips. All nodes are beta: their
+inputs may still change.
 
 - **H3 Regenerate Plan**: takes the refiner model, the draft latent and the
   workflow's seed. It outputs the model with windows and tiles applied, the
@@ -72,6 +73,13 @@ the reference image and prompt to start.
 Plan settings and LoRA strength do not invalidate the cached draft. The seed
 does, since the draft uses it too. Load a saved checkpoint with H3 Load AV
 Latent to refine again without re-running earlier stages.
+
+**H3 Regenerate - two Ref2VA clips, refine in clip windows** drafts two clips
+on one song, then refines the joined draft at the output size in its clip
+windows. Each clip keeps its own reference and prompt. It also needs
+[ComfyUI-Minimax-H3-Continuation](https://github.com/ttulttul/ComfyUI-Minimax-H3-Continuation)
+and [FixedSoundtrack](https://github.com/bno84/ComfyUI-FixedSoundtrack). Load
+the song and both references, and write each clip's prompt on its subgraph.
 
 ## Windows and tiles
 
