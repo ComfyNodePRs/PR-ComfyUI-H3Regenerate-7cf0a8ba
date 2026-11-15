@@ -58,8 +58,7 @@ inputs may still change.
 ## Workflow
 
 Open **H3 Regenerate - Ref2VA draft, upscale, refine** under
-**ComfyUI-H3Regenerate** in the template browser. `example_workflows/api/` has
-the same graph in API format, for scripted submission. It runs:
+**ComfyUI-H3Regenerate** in the template browser. It runs:
 
 1. A native Ref2VA draft with the Turbo model, saved as an AV latent
    checkpoint and a draft video.
