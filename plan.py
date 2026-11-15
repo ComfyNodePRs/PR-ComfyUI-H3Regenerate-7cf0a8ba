@@ -135,6 +135,7 @@ class H3RegeneratePlanReport:
     RETURN_NAMES = ("plan_json", "summary")
     FUNCTION = "report"
     CATEGORY = "sampling/H3 Regenerate"
+    EXPERIMENTAL = True
     DESCRIPTION = ("Lists the fixed temporal windows and spatial tiles this model will sample the latent with, "
                    "with a hash to compare runs. Runs no model and reads no memory state.")
 

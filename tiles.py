@@ -151,6 +151,7 @@ class H3RegenerateSpatialTiles:
     RETURN_TYPES = ("MODEL",)
     FUNCTION = "patch"
     CATEGORY = "model/patch/H3 Regenerate"
+    EXPERIMENTAL = True
     DESCRIPTION = ("Runs every MiniMax H3 forward on a fixed grid of overlapping spatial tiles and blends them each step. "
                    "Combine with the core MiniMax H3 Context Windows for temporal windows. The grid never depends on free memory.")
 

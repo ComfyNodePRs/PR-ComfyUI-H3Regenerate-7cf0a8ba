@@ -174,6 +174,7 @@ class H3RegeneratePlan:
     RETURN_NAMES = ("model", "sigmas", "noise", "width", "height", "plan_json", "summary")
     FUNCTION = "plan"
     CATEGORY = "sampling/H3 Regenerate"
+    EXPERIMENTAL = True
     DESCRIPTION = ("Plans the refinement from named settings: upscale size, sigmas, refiner noise (seed + 1), "
                    "temporal windows and spatial tiles, applied to the model. Fixed by its inputs; never reads free memory.")
 

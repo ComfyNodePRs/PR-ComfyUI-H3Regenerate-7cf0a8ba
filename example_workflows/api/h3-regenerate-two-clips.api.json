@@ -1,0 +1,1418 @@
+{
+  "1": {
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "Seed · clip N = seed + N − 1 · refine = seed + 1"
+    },
+    "inputs": {
+      "value": 46652704510
+    }
+  },
+  "2": {
+    "class_type": "LoadAudio",
+    "_meta": {
+      "title": "Song"
+    },
+    "inputs": {
+      "audio": "h3-regenerate-song.flac"
+    }
+  },
+  "39": {
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "Clip 1 · <Picture 1>"
+    },
+    "inputs": {
+      "image": "h3-regenerate-clip-1.png"
+    }
+  },
+  "49": {
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "Clip 2 · <Picture 1>"
+    },
+    "inputs": {
+      "image": "h3-regenerate-clip-2.png"
+    }
+  },
+  "10": {
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "Draft H3 model"
+    },
+    "inputs": {
+      "unet_name": "DasiwaMinimaxH3_dasiwaHybridV4Turbo_int8.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "11": {
+    "class_type": "ModelAttentionBackend",
+    "_meta": {
+      "title": "Draft attention backend"
+    },
+    "inputs": {
+      "attention": "comfy kitchen attention",
+      "model": [
+        "10",
+        0
+      ]
+    }
+  },
+  "12": {
+    "class_type": "MiniMaxH3SigmaShift",
+    "_meta": {
+      "title": "Draft video / audio shifts"
+    },
+    "inputs": {
+      "shift_video": 7.0,
+      "shift_audio": 4.0,
+      "model": [
+        "11",
+        0
+      ]
+    }
+  },
+  "16": {
+    "class_type": "KSamplerSelect",
+    "_meta": {
+      "title": "Draft sampler"
+    },
+    "inputs": {
+      "sampler_name": "res_multistep"
+    }
+  },
+  "17": {
+    "class_type": "BasicScheduler",
+    "_meta": {
+      "title": "Draft schedule"
+    },
+    "inputs": {
+      "scheduler": "sgm_uniform",
+      "steps": 6,
+      "denoise": 1.0,
+      "model": [
+        "12",
+        0
+      ]
+    }
+  },
+  "13": {
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "Text / vision encoder"
+    },
+    "inputs": {
+      "clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "type": "minimax",
+      "device": "default"
+    }
+  },
+  "14": {
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Video VAE"
+    },
+    "inputs": {
+      "vae_name": "vae/MiniMax-H3-video_vae_fp16.safetensors"
+    }
+  },
+  "15": {
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Audio VAE"
+    },
+    "inputs": {
+      "vae_name": "minimax-h3/minimax_h3_audio_vae_fp32.safetensors"
+    }
+  },
+  "70": {
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "Refiner H3 model"
+    },
+    "inputs": {
+      "unet_name": "dasiwa_minimax_h3_ref2va_v5xs_pruned_graviton_turbo_int8_row-wise_convrot_runtime_mixed.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "3": {
+    "class_type": "PrimitiveFloat",
+    "_meta": {
+      "title": "Song start · seconds"
+    },
+    "inputs": {
+      "value": 0.0
+    }
+  },
+  "20": {
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "Clip 1 · total frames · 17n + 5"
+    },
+    "inputs": {
+      "value": 345
+    }
+  },
+  "21": {
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "Clip 2 · new frames · 17n"
+    },
+    "inputs": {
+      "value": 340
+    }
+  },
+  "7": {
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "Hidden overlap · 17n + 5 frames"
+    },
+    "inputs": {
+      "value": 39
+    }
+  },
+  "5": {
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "Draft width"
+    },
+    "inputs": {
+      "value": 640
+    }
+  },
+  "6": {
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "Draft height"
+    },
+    "inputs": {
+      "value": 640
+    }
+  },
+  "4": {
+    "class_type": "ComfyMathExpression",
+    "_meta": {
+      "title": "Song start · 40 Hz"
+    },
+    "inputs": {
+      "expression": "round(a * 40) / 40",
+      "values.a": [
+        "3",
+        0
+      ]
+    }
+  },
+  "22": {
+    "class_type": "ComfyMathExpression",
+    "_meta": {
+      "title": "Song duration · 40 Hz"
+    },
+    "inputs": {
+      "expression": "round((a + b) * 40 / 24) / 40",
+      "values.a": [
+        "20",
+        0
+      ],
+      "values.b": [
+        "21",
+        0
+      ]
+    }
+  },
+  "23": {
+    "class_type": "TrimAudioDuration",
+    "_meta": {
+      "title": "Trim song"
+    },
+    "inputs": {
+      "start_index": [
+        "4",
+        0
+      ],
+      "duration": [
+        "22",
+        0
+      ],
+      "audio": [
+        "2",
+        0
+      ]
+    }
+  },
+  "24": {
+    "class_type": "VAEEncodeAudio",
+    "_meta": {
+      "title": "Encode song once"
+    },
+    "inputs": {
+      "audio": [
+        "23",
+        0
+      ],
+      "vae": [
+        "15",
+        0
+      ]
+    }
+  },
+  "25": {
+    "class_type": "ComfyMathExpression",
+    "_meta": {
+      "title": "d1"
+    },
+    "inputs": {
+      "expression": "a / 24",
+      "values.a": [
+        "20",
+        0
+      ]
+    }
+  },
+  "26": {
+    "class_type": "ComfyMathExpression",
+    "_meta": {
+      "title": "d2"
+    },
+    "inputs": {
+      "expression": "a / 24",
+      "values.a": [
+        "21",
+        0
+      ]
+    }
+  },
+  "27": {
+    "class_type": "ComfyMathExpression",
+    "_meta": {
+      "title": "e2"
+    },
+    "inputs": {
+      "expression": "(a + b) / 24",
+      "values.a": [
+        "20",
+        0
+      ],
+      "values.b": [
+        "21",
+        0
+      ]
+    }
+  },
+  "28": {
+    "class_type": "ComfyMathExpression",
+    "_meta": {
+      "title": "clip 2 timeline start"
+    },
+    "inputs": {
+      "expression": "(a - b) / 24",
+      "values.a": [
+        "20",
+        0
+      ],
+      "values.b": [
+        "7",
+        0
+      ]
+    }
+  },
+  "29": {
+    "class_type": "StringFormat",
+    "_meta": {
+      "title": "Timing table"
+    },
+    "inputs": {
+      "f_string": "Clip Duration(s)    End(s)  Prompt 0:00 at(s)\n   1 {a:>11.3f} {a:>9.3f} {z:>18.3f}\n   2 {b:>11.3f} {d:>9.3f} {c:>18.3f}",
+      "values.a": [
+        "25",
+        0
+      ],
+      "values.b": [
+        "26",
+        0
+      ],
+      "values.c": [
+        "28",
+        0
+      ],
+      "values.d": [
+        "27",
+        0
+      ],
+      "values.z": [
+        "3",
+        0
+      ]
+    }
+  },
+  "107": {
+    "class_type": "H3RegenerateClipWindows",
+    "_meta": {
+      "title": "Clip 1 window"
+    },
+    "inputs": {
+      "frames": [
+        "20",
+        0
+      ],
+      "overlap_frames": [
+        "7",
+        0
+      ]
+    }
+  },
+  "108": {
+    "class_type": "H3RegenerateClipWindows",
+    "_meta": {
+      "title": "Clip 2 window"
+    },
+    "inputs": {
+      "frames": [
+        "21",
+        0
+      ],
+      "overlap_frames": [
+        "7",
+        0
+      ],
+      "previous": [
+        "107",
+        0
+      ]
+    }
+  },
+  "73": {
+    "class_type": "ComfyMathExpression",
+    "_meta": {
+      "title": "Clip 2 window frames"
+    },
+    "inputs": {
+      "expression": "a + b",
+      "values.a": [
+        "7",
+        0
+      ],
+      "values.b": [
+        "21",
+        0
+      ]
+    }
+  },
+  "30": {
+    "class_type": "PreviewAny",
+    "_meta": {
+      "title": "Clip timing · 24 fps"
+    },
+    "inputs": {
+      "source": [
+        "29",
+        0
+      ]
+    }
+  },
+  "105": {
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "Clip 1 prompt"
+    },
+    "inputs": {
+      "value": "<Picture 1> shows the first frame and S1.\nS1 is the person in <Picture 1>.\n\n[Shot 1] starts from <Picture 1> as the first frame. Describe the scene, motion and sound of clip 1 here; timestamps count from the clip's start."
+    }
+  },
+  "40": {
+    "class_type": "MiniMaxH3ReferenceToVideo",
+    "_meta": {
+      "title": "Clip 1 · Ref2VA"
+    },
+    "inputs": {
+      "prompt": [
+        "105",
+        0
+      ],
+      "width": [
+        "5",
+        0
+      ],
+      "height": [
+        "6",
+        0
+      ],
+      "length": [
+        "20",
+        0
+      ],
+      "ref_image_size": "match",
+      "clip": [
+        "13",
+        0
+      ],
+      "vae": [
+        "14",
+        0
+      ],
+      "audio_vae": [
+        "15",
+        0
+      ],
+      "ref_images.ref_image_0": [
+        "39",
+        0
+      ]
+    }
+  },
+  "41": {
+    "class_type": "H3AudioTimelineSlice",
+    "_meta": {
+      "title": "Clip 1 · soundtrack slice"
+    },
+    "inputs": {
+      "start_frame": 0,
+      "overlap_audio_tokens": 0,
+      "source_offset_seconds": 0.0,
+      "master_audio_latent": [
+        "24",
+        0
+      ],
+      "window": [
+        "40",
+        1
+      ]
+    }
+  },
+  "18": {
+    "class_type": "SolidMask",
+    "_meta": {
+      "title": "Zero mask"
+    },
+    "inputs": {
+      "value": 0.0,
+      "width": 1,
+      "height": 1
+    }
+  },
+  "42": {
+    "class_type": "SetLatentNoiseMask",
+    "_meta": {
+      "title": "Freeze audio"
+    },
+    "inputs": {
+      "samples": [
+        "41",
+        0
+      ],
+      "mask": [
+        "18",
+        0
+      ]
+    }
+  },
+  "43": {
+    "class_type": "LTXVConcatAVLatent",
+    "_meta": {
+      "title": "AV latent"
+    },
+    "inputs": {
+      "video_latent": [
+        "40",
+        1
+      ],
+      "audio_latent": [
+        "42",
+        0
+      ]
+    }
+  },
+  "44": {
+    "class_type": "BasicGuider",
+    "_meta": {
+      "title": "Guider"
+    },
+    "inputs": {
+      "model": [
+        "12",
+        0
+      ],
+      "conditioning": [
+        "40",
+        0
+      ]
+    }
+  },
+  "45": {
+    "class_type": "ComfyMathExpression",
+    "_meta": {
+      "title": "seed + 0"
+    },
+    "inputs": {
+      "expression": "a + 0",
+      "values.a": [
+        "1",
+        0
+      ]
+    }
+  },
+  "46": {
+    "class_type": "RandomNoise",
+    "_meta": {
+      "title": "Noise"
+    },
+    "inputs": {
+      "noise_seed": [
+        "45",
+        1
+      ]
+    }
+  },
+  "47": {
+    "class_type": "SamplerCustomAdvanced",
+    "_meta": {
+      "title": "Sample clip 1"
+    },
+    "inputs": {
+      "noise": [
+        "46",
+        0
+      ],
+      "guider": [
+        "44",
+        0
+      ],
+      "sampler": [
+        "16",
+        0
+      ],
+      "sigmas": [
+        "17",
+        0
+      ],
+      "latent_image": [
+        "43",
+        0
+      ]
+    }
+  },
+  "106": {
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "Clip 2 prompt"
+    },
+    "inputs": {
+      "value": "<Picture 1> shows the last frame and S1.\nS1 is the person in <Picture 1>.\n\n[Shot 1] Describe how the scene continues in clip 2; timestamps count from this clip's window start. <Picture 1> shows the last frame."
+    }
+  },
+  "51": {
+    "class_type": "MiniMaxH3GuidedContinuationWindow",
+    "_meta": {
+      "title": "Continuation window"
+    },
+    "inputs": {
+      "overlap_frames": [
+        "7",
+        0
+      ],
+      "extension_frames": [
+        "21",
+        0
+      ],
+      "previous_av_latent": [
+        "47",
+        0
+      ]
+    }
+  },
+  "50": {
+    "class_type": "MiniMaxH3ReferenceToVideo",
+    "_meta": {
+      "title": "Clip 2 · Ref2VA"
+    },
+    "inputs": {
+      "prompt": [
+        "106",
+        0
+      ],
+      "width": [
+        "5",
+        0
+      ],
+      "height": [
+        "6",
+        0
+      ],
+      "length": [
+        "51",
+        1
+      ],
+      "ref_image_size": "match",
+      "clip": [
+        "13",
+        0
+      ],
+      "vae": [
+        "14",
+        0
+      ],
+      "audio_vae": [
+        "15",
+        0
+      ],
+      "ref_images.ref_image_0": [
+        "49",
+        0
+      ]
+    }
+  },
+  "52": {
+    "class_type": "MiniMaxH3LatentTailGuide",
+    "_meta": {
+      "title": "Clip 1 tail guide"
+    },
+    "inputs": {
+      "positive": [
+        "50",
+        0
+      ],
+      "previous_av_latent": [
+        "47",
+        0
+      ],
+      "target_av_latent": [
+        "51",
+        0
+      ],
+      "overlap_video_tokens": [
+        "51",
+        2
+      ],
+      "overlap_audio_tokens": [
+        "51",
+        3
+      ]
+    }
+  },
+  "53": {
+    "class_type": "H3AudioTimelineSlice",
+    "_meta": {
+      "title": "Clip 2 · soundtrack slice"
+    },
+    "inputs": {
+      "start_frame": [
+        "20",
+        0
+      ],
+      "overlap_audio_tokens": [
+        "51",
+        3
+      ],
+      "source_offset_seconds": 0.0,
+      "master_audio_latent": [
+        "24",
+        0
+      ],
+      "window": [
+        "51",
+        0
+      ],
+      "previous_av_latent": [
+        "47",
+        0
+      ]
+    }
+  },
+  "118": {
+    "class_type": "SolidMask",
+    "_meta": {
+      "title": "Zero mask"
+    },
+    "inputs": {
+      "value": 0.0,
+      "width": 1,
+      "height": 1
+    }
+  },
+  "54": {
+    "class_type": "SetLatentNoiseMask",
+    "_meta": {
+      "title": "Freeze audio"
+    },
+    "inputs": {
+      "samples": [
+        "53",
+        0
+      ],
+      "mask": [
+        "118",
+        0
+      ]
+    }
+  },
+  "55": {
+    "class_type": "LTXVConcatAVLatent",
+    "_meta": {
+      "title": "AV latent"
+    },
+    "inputs": {
+      "video_latent": [
+        "51",
+        0
+      ],
+      "audio_latent": [
+        "54",
+        0
+      ]
+    }
+  },
+  "56": {
+    "class_type": "BasicGuider",
+    "_meta": {
+      "title": "Guider"
+    },
+    "inputs": {
+      "model": [
+        "12",
+        0
+      ],
+      "conditioning": [
+        "52",
+        0
+      ]
+    }
+  },
+  "57": {
+    "class_type": "ComfyMathExpression",
+    "_meta": {
+      "title": "seed + 1"
+    },
+    "inputs": {
+      "expression": "a + 1",
+      "values.a": [
+        "1",
+        0
+      ]
+    }
+  },
+  "58": {
+    "class_type": "RandomNoise",
+    "_meta": {
+      "title": "Noise"
+    },
+    "inputs": {
+      "noise_seed": [
+        "57",
+        1
+      ]
+    }
+  },
+  "59": {
+    "class_type": "SamplerCustomAdvanced",
+    "_meta": {
+      "title": "Sample clip 2"
+    },
+    "inputs": {
+      "noise": [
+        "58",
+        0
+      ],
+      "guider": [
+        "56",
+        0
+      ],
+      "sampler": [
+        "16",
+        0
+      ],
+      "sigmas": [
+        "17",
+        0
+      ],
+      "latent_image": [
+        "55",
+        0
+      ]
+    }
+  },
+  "60": {
+    "class_type": "MiniMaxH3AppendContinuation",
+    "_meta": {
+      "title": "Append new frames"
+    },
+    "inputs": {
+      "previous_av_latent": [
+        "47",
+        0
+      ],
+      "sampled_window": [
+        "59",
+        0
+      ],
+      "overlap_video_tokens": [
+        "51",
+        2
+      ],
+      "overlap_audio_tokens": [
+        "51",
+        3
+      ],
+      "transition_video_tokens": [
+        "51",
+        4
+      ],
+      "transition_audio_tokens": [
+        "51",
+        5
+      ]
+    }
+  },
+  "62": {
+    "class_type": "H3SaveAVLatent",
+    "_meta": {
+      "title": "Checkpoint: joined draft"
+    },
+    "inputs": {
+      "samples": [
+        "60",
+        0
+      ],
+      "filename_prefix": "latents/h3/regenerate-two-clips-draft"
+    }
+  },
+  "63": {
+    "class_type": "LTXVSeparateAVLatent",
+    "_meta": {
+      "title": "Split draft"
+    },
+    "inputs": {
+      "av_latent": [
+        "62",
+        0
+      ]
+    }
+  },
+  "64": {
+    "class_type": "VAEDecodeAudio",
+    "_meta": {
+      "title": "Decode draft audio"
+    },
+    "inputs": {
+      "samples": [
+        "63",
+        1
+      ],
+      "vae": [
+        "15",
+        0
+      ]
+    }
+  },
+  "65": {
+    "class_type": "ComfySwitchNode",
+    "_meta": {
+      "title": "Soundtrack · source ON / decoded OFF"
+    },
+    "inputs": {
+      "switch": true,
+      "on_false": [
+        "64",
+        0
+      ],
+      "on_true": [
+        "23",
+        0
+      ]
+    }
+  },
+  "66": {
+    "class_type": "VAEDecodeTiled",
+    "_meta": {
+      "title": "Decode draft video"
+    },
+    "inputs": {
+      "samples": [
+        "63",
+        0
+      ],
+      "vae": [
+        "14",
+        0
+      ],
+      "tile_size": 512,
+      "overlap": 64,
+      "temporal_size": 64,
+      "temporal_overlap": 8
+    }
+  },
+  "67": {
+    "class_type": "CreateVideo",
+    "_meta": {
+      "title": "Draft video"
+    },
+    "inputs": {
+      "images": [
+        "66",
+        0
+      ],
+      "audio": [
+        "65",
+        0
+      ],
+      "fps": 24.0,
+      "bit_depth": "auto",
+      "color_space": "sRGB",
+      "chroma_subsampling": "auto",
+      "codec": "none"
+    }
+  },
+  "68": {
+    "class_type": "VideoFinishSaveVideo",
+    "_meta": {
+      "title": "Save draft"
+    },
+    "inputs": {
+      "video": [
+        "67",
+        0
+      ],
+      "filename_prefix": "raw/video/h3-regenerate-two-clips",
+      "suffix": "draft",
+      "container": "webm",
+      "video_codec": "vp9",
+      "crf": 18,
+      "video_bitrate_kbps": 0,
+      "bit_depth": "auto",
+      "preset": "medium",
+      "audio_codec": "opus",
+      "audio_bitrate_kbps": 128
+    }
+  },
+  "71": {
+    "class_type": "H3RegenerateLoraLoader",
+    "_meta": {
+      "title": "Refiner LoRA (strict)"
+    },
+    "inputs": {
+      "model": [
+        "70",
+        0
+      ],
+      "lora_name": "open_h3_regenerate_2k_native_svd_e0999_comfyui.safetensors",
+      "strength": 1.0
+    }
+  },
+  "72": {
+    "class_type": "H3RegeneratePlan",
+    "_meta": {
+      "title": "Refinement plan · clip windows, 896 px"
+    },
+    "inputs": {
+      "model": [
+        "71",
+        0
+      ],
+      "draft": [
+        "62",
+        0
+      ],
+      "seed": [
+        "1",
+        0
+      ],
+      "target": "custom",
+      "sigma_schedule": "release 3 steps",
+      "strength": 0.7,
+      "steps": 2,
+      "windows": 2,
+      "window_overlap": 12,
+      "fuse_method": "pyramid",
+      "freenoise": true,
+      "tile_columns": 2,
+      "tile_rows": 2,
+      "tile_overlap": 128,
+      "clip_windows": [
+        "108",
+        0
+      ],
+      "short_edge": 896
+    }
+  },
+  "91": {
+    "class_type": "PreviewAny",
+    "_meta": {
+      "title": "Plan summary"
+    },
+    "inputs": {
+      "source": [
+        "72",
+        6
+      ]
+    }
+  },
+  "103": {
+    "class_type": "MiniMaxH3ReferenceToVideo",
+    "_meta": {
+      "title": "Clip 1 · refine conditioning"
+    },
+    "inputs": {
+      "prompt": [
+        "105",
+        0
+      ],
+      "width": [
+        "72",
+        3
+      ],
+      "height": [
+        "72",
+        4
+      ],
+      "length": [
+        "20",
+        0
+      ],
+      "ref_image_size": "max",
+      "clip": [
+        "13",
+        0
+      ],
+      "vae": [
+        "14",
+        0
+      ],
+      "audio_vae": [
+        "15",
+        0
+      ],
+      "ref_images.ref_image_0": [
+        "39",
+        0
+      ]
+    }
+  },
+  "104": {
+    "class_type": "MiniMaxH3ReferenceToVideo",
+    "_meta": {
+      "title": "Clip 2 · refine conditioning"
+    },
+    "inputs": {
+      "prompt": [
+        "106",
+        0
+      ],
+      "width": [
+        "72",
+        3
+      ],
+      "height": [
+        "72",
+        4
+      ],
+      "length": [
+        "73",
+        1
+      ],
+      "ref_image_size": "max",
+      "clip": [
+        "13",
+        0
+      ],
+      "vae": [
+        "14",
+        0
+      ],
+      "audio_vae": [
+        "15",
+        0
+      ],
+      "ref_images.ref_image_0": [
+        "49",
+        0
+      ]
+    }
+  },
+  "76": {
+    "class_type": "ConditioningCombine",
+    "_meta": {
+      "title": "Clip 1, clip 2 (window order)"
+    },
+    "inputs": {
+      "conditioning_1": [
+        "103",
+        0
+      ],
+      "conditioning_2": [
+        "104",
+        0
+      ]
+    }
+  },
+  "120": {
+    "class_type": "LTXVSeparateAVLatent",
+    "_meta": {
+      "title": "Split draft"
+    },
+    "inputs": {
+      "av_latent": [
+        "62",
+        0
+      ]
+    }
+  },
+  "80": {
+    "class_type": "H3RegenerateUpscaleModelLoader2D",
+    "_meta": {
+      "title": "2D latent upscaler"
+    },
+    "inputs": {
+      "model_name": "minimax_h3_latent_upscaler_2d_conv_v1_fp16.safetensors",
+      "sharpness": 1,
+      "dtype": "auto",
+      "chunk_frames": 64
+    }
+  },
+  "81": {
+    "class_type": "MiniMaxH3LatentUpscaleWithModel",
+    "_meta": {
+      "title": "Learned latent upscale"
+    },
+    "inputs": {
+      "model": [
+        "80",
+        0
+      ],
+      "samples": [
+        "62",
+        0
+      ],
+      "width": [
+        "72",
+        3
+      ],
+      "height": [
+        "72",
+        4
+      ]
+    }
+  },
+  "82": {
+    "class_type": "H3SaveAVLatent",
+    "_meta": {
+      "title": "Checkpoint: upscaled"
+    },
+    "inputs": {
+      "samples": [
+        "81",
+        0
+      ],
+      "filename_prefix": "latents/h3/regenerate-two-clips-upscaled"
+    }
+  },
+  "119": {
+    "class_type": "SolidMask",
+    "_meta": {
+      "title": "Zero mask"
+    },
+    "inputs": {
+      "value": 0.0,
+      "width": 1,
+      "height": 1
+    }
+  },
+  "83": {
+    "class_type": "SetLatentNoiseMask",
+    "_meta": {
+      "title": "Freeze draft audio"
+    },
+    "inputs": {
+      "samples": [
+        "120",
+        1
+      ],
+      "mask": [
+        "119",
+        0
+      ]
+    }
+  },
+  "84": {
+    "class_type": "LTXVConcatAVLatent",
+    "_meta": {
+      "title": "Upscaled video + frozen audio"
+    },
+    "inputs": {
+      "video_latent": [
+        "82",
+        0
+      ],
+      "audio_latent": [
+        "83",
+        0
+      ]
+    }
+  },
+  "121": {
+    "class_type": "LTXVSeparateAVLatent",
+    "_meta": {
+      "title": "Split draft"
+    },
+    "inputs": {
+      "av_latent": [
+        "62",
+        0
+      ]
+    }
+  },
+  "85": {
+    "class_type": "BasicGuider",
+    "_meta": {
+      "title": "Refiner guider (CFG 1)"
+    },
+    "inputs": {
+      "model": [
+        "72",
+        0
+      ],
+      "conditioning": [
+        "76",
+        0
+      ]
+    }
+  },
+  "86": {
+    "class_type": "KSamplerSelect",
+    "_meta": {
+      "title": "Refiner sampler"
+    },
+    "inputs": {
+      "sampler_name": "euler"
+    }
+  },
+  "87": {
+    "class_type": "SamplerCustomAdvanced",
+    "_meta": {
+      "title": "Refine"
+    },
+    "inputs": {
+      "noise": [
+        "72",
+        2
+      ],
+      "guider": [
+        "85",
+        0
+      ],
+      "sampler": [
+        "86",
+        0
+      ],
+      "sigmas": [
+        "72",
+        1
+      ],
+      "latent_image": [
+        "84",
+        0
+      ]
+    }
+  },
+  "88": {
+    "class_type": "LTXVConcatAVLatent",
+    "_meta": {
+      "title": "Refined video + draft audio"
+    },
+    "inputs": {
+      "video_latent": [
+        "87",
+        0
+      ],
+      "audio_latent": [
+        "121",
+        1
+      ]
+    }
+  },
+  "89": {
+    "class_type": "H3SaveAVLatent",
+    "_meta": {
+      "title": "Checkpoint: refined"
+    },
+    "inputs": {
+      "samples": [
+        "88",
+        0
+      ],
+      "filename_prefix": "latents/h3/regenerate-two-clips-refined"
+    }
+  },
+  "93": {
+    "class_type": "LTXVSeparateAVLatent",
+    "_meta": {
+      "title": "Split refined"
+    },
+    "inputs": {
+      "av_latent": [
+        "89",
+        0
+      ]
+    }
+  },
+  "94": {
+    "class_type": "VAEDecodeTiled",
+    "_meta": {
+      "title": "Decode refined video"
+    },
+    "inputs": {
+      "samples": [
+        "93",
+        0
+      ],
+      "vae": [
+        "14",
+        0
+      ],
+      "tile_size": 512,
+      "overlap": 64,
+      "temporal_size": 64,
+      "temporal_overlap": 8
+    }
+  },
+  "98": {
+    "class_type": "CreateVideo",
+    "_meta": {
+      "title": "Refined video"
+    },
+    "inputs": {
+      "images": [
+        "94",
+        0
+      ],
+      "audio": [
+        "65",
+        0
+      ],
+      "fps": 24.0,
+      "bit_depth": "auto",
+      "color_space": "sRGB",
+      "chroma_subsampling": "auto",
+      "codec": "none"
+    }
+  },
+  "99": {
+    "class_type": "VideoFinishSaveVideo",
+    "_meta": {
+      "title": "Save refined"
+    },
+    "inputs": {
+      "video": [
+        "98",
+        0
+      ],
+      "filename_prefix": "raw/video/h3-regenerate-two-clips",
+      "suffix": "refined",
+      "container": "webm",
+      "video_codec": "vp9",
+      "crf": 18,
+      "video_bitrate_kbps": 0,
+      "bit_depth": "auto",
+      "preset": "medium",
+      "audio_codec": "opus",
+      "audio_bitrate_kbps": 128
+    }
+  }
+}

@@ -72,6 +72,7 @@ class H3RegenerateLoraLoader:
     RETURN_NAMES = ("model", "report")
     FUNCTION = "load"
     CATEGORY = "loaders/H3 Regenerate"
+    EXPERIMENTAL = True
     DESCRIPTION = ("Patches a clone of a MiniMax H3 model with the refiner LoRA. Fails when any LoRA layer "
                    "does not match the model.")
 

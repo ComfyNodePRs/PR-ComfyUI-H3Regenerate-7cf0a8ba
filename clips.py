@@ -84,6 +84,7 @@ class H3RegenerateClipWindows:
     RETURN_NAMES = ("clip_windows",)
     FUNCTION = "add"
     CATEGORY = "sampling/H3 Regenerate"
+    EXPERIMENTAL = True
     DESCRIPTION = ("One window per drafted clip, for H3 Regenerate Plan: the first clip's frames, then each continuation "
                    "from its hidden overlap to its end. Combine the clips' conditionings in the same order.")
 

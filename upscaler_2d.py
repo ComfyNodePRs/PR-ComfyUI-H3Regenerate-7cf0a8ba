@@ -294,6 +294,7 @@ class H3RegenerateUpscaleModelLoader2D:
     RETURN_NAMES = ("upscale_model", "report")
     FUNCTION = "load"
     CATEGORY = "loaders/H3 Regenerate"
+    EXPERIMENTAL = True
     DESCRIPTION = ("Loads a MiniMax H3 latent upscaler, 2D or 3D, for the core MiniMax H3 Latent Upscale With Model node. "
                    "Fixed settings; no memory-dependent behaviour.")
 

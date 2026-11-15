@@ -106,6 +106,7 @@ class H3SaveAVLatent:
     FUNCTION = "save"
     OUTPUT_NODE = True
     CATEGORY = "latent/H3 Regenerate"
+    EXPERIMENTAL = True
     DESCRIPTION = "Saves a joint video+audio latent losslessly with a manifest of tensor hashes. Passes the latent through."
 
     def save(self, samples, filename_prefix, prompt=None, extra_pnginfo=None):
@@ -136,6 +137,7 @@ class H3LoadAVLatent:
     RETURN_NAMES = ("samples", "manifest")
     FUNCTION = "load"
     CATEGORY = "latent/H3 Regenerate"
+    EXPERIMENTAL = True
     DESCRIPTION = "Loads a saved joint video+audio latent and checks every tensor against its manifest hashes."
 
     def load(self, latent):

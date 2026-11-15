@@ -94,12 +94,13 @@ jobs:
           --pack ComfyUI-H3Regenerate --cnr-id comfyui-h3regenerate
           --dependency comfyui-videofinish=ComfyUI-VideoFinish
           --node H3RegeneratePlan --node H3RegenerateUpscaleModelLoader2D --node H3RegenerateLoraLoader
-          --node H3RegenerateSpatialTiles --node H3RegeneratePlanReport
+          --node H3RegenerateSpatialTiles --node H3RegeneratePlanReport --node H3RegenerateClipWindows
           --node H3SaveAVLatent --node H3LoadAVLatent
           --node MiniMaxH3ContextWindows --node MiniMaxH3LatentUpscaleWithModel
           --node VideoFinishSaveVideo
           --route /api/workflow_templates
           --workflow "pack/example_workflows/H3 Regenerate - Ref2VA draft, upscale, refine.json"
+          --workflow "pack/example_workflows/H3 Regenerate - two Ref2VA clips, refine in clip windows.json"
 
   publish:
     timeout-minutes: 5
