@@ -157,8 +157,10 @@ class LoaderNode(unittest.TestCase):
 
     @unittest.skipUnless(CHECKPOINT_3D, "set H3_3D_UPSCALER to the 3d_conv_v1 checkpoint")
     def test_3d_refuses_2d_only_settings(self):
-        for setting in (dict(sharpness=3), dict(dtype="fp16"), dict(chunk_frames=8)):
-            with self.assertRaisesRegex(ValueError, "only apply to the 2D"):
+        for setting, fix in ((dict(sharpness=3), "sharpness to 1 \\(now 3\\)"),
+                             (dict(dtype="fp16"), "dtype to auto \\(now fp16\\)"),
+                             (dict(chunk_frames=8), "chunk_frames to 0 \\(now 8\\)")):
+            with self.assertRaisesRegex(ValueError, "is a 3D upscaler.*Set " + fix):
                 self.node_load(CHECKPOINT_3D, **setting)
 
 @unittest.skipUnless(UPSTREAM, "set LBH_UPSCALER_PATH to compare against the upstream implementation")

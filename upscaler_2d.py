@@ -264,11 +264,12 @@ def is_3d_checkpoint(path):
 def load_3d(model_name, path, sharpness, dtype, chunk_frames):
     """The 3D checkpoint through the core loader, unchanged; the 2D-only settings must stay at their defaults."""
     from comfy_extras.nodes_hunyuan import LatentUpscaleModelLoader
-    unused = [name for name, value, default in (("sharpness", sharpness, 1), ("dtype", dtype, "auto"),
-                                                ("chunk_frames", chunk_frames, 0)) if value != default]
+    unused = ["{} to {} (now {})".format(name, default, value)
+              for name, value, default in (("sharpness", sharpness, 1), ("dtype", dtype, "auto"),
+                                           ("chunk_frames", chunk_frames, 0)) if value != default]
     if unused:
-        raise ValueError("{} only apply to the 2D upscaler; set them to their defaults for the 3D checkpoint".format(
-            ", ".join(unused)))
+        raise ValueError("{} is a 3D upscaler, which has no 2D-only settings. Set {}.".format(
+            model_name, ", ".join(unused)))
     model = LatentUpscaleModelLoader.execute(model_name).result[0]
     report = "H3 3D latent upscaler (core loader) {} sha256={} dtype={}".format(
         model_name, file_sha256(path), str(model.model_dtype()).removeprefix("torch."))
