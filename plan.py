@@ -49,12 +49,16 @@ def temporal_windows(model_options, latent_t):
         raise ValueError("The context handler windows dim {}, not H3's video time axis (2)".format(handler.dim))
     import comfy.context_windows
     schedule = handler.context_schedule.name
-    fixed = (comfy.context_windows.ContextSchedules.STATIC_STANDARD, comfy.context_windows.ContextSchedules.BATCHED)
+    from .clips import SCHEDULE_NAME
+    fixed = (comfy.context_windows.ContextSchedules.STATIC_STANDARD, comfy.context_windows.ContextSchedules.BATCHED,
+             SCHEDULE_NAME)
     if schedule not in fixed:
         raise ValueError("Context schedule '{}' changes with the step; use a static schedule for a fixed plan".format(schedule))
     settings = {"schedule": schedule, "context_length": handler.context_length, "context_overlap": handler.context_overlap,
                 "fuse_method": handler.fuse_method.name, "freenoise": bool(handler.freenoise),
                 "causal_window_fix": bool(handler.causal_window_fix)}
+    if handler.split_conds_to_windows:
+        settings["split_conds_to_windows"] = True
     if latent_t <= handler.context_length:
         return [list(range(latent_t))], settings
     return [list(w) for w in handler.context_schedule.func(latent_t, handler, model_options)], settings

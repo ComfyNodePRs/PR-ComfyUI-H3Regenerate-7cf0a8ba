@@ -1,6 +1,7 @@
 """H3 Regenerate: fixed-plan Open-H3-Regenerate-2K refinement around core MiniMax H3 nodes."""
 
 from .av_latent import H3LoadAVLatent, H3SaveAVLatent
+from .clips import H3RegenerateClipWindows
 from .lora import H3RegenerateLoraLoader
 from .plan import H3RegeneratePlanReport
 from .planner import H3RegeneratePlan
@@ -12,6 +13,7 @@ NODE_CLASS_MAPPINGS = {
     "H3RegenerateUpscaleModelLoader2D": H3RegenerateUpscaleModelLoader2D,
     "H3RegenerateLoraLoader": H3RegenerateLoraLoader,
     "H3RegeneratePlan": H3RegeneratePlan,
+    "H3RegenerateClipWindows": H3RegenerateClipWindows,
     "H3RegenerateSpatialTiles": H3RegenerateSpatialTiles,
     "H3RegeneratePlanReport": H3RegeneratePlanReport,
     "H3SaveAVLatent": H3SaveAVLatent,
@@ -21,6 +23,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "H3RegenerateUpscaleModelLoader2D": "Load H3 Latent Upscale Model (2D/3D)",
     "H3RegenerateLoraLoader": "H3 Regenerate LoRA Loader (strict)",
     "H3RegeneratePlan": "H3 Regenerate Plan",
+    "H3RegenerateClipWindows": "H3 Regenerate Clip Windows",
     "H3RegenerateSpatialTiles": "H3 Regenerate Spatial Tiles",
     "H3RegeneratePlanReport": "H3 Regenerate Plan Report",
     "H3SaveAVLatent": "H3 Save AV Latent",

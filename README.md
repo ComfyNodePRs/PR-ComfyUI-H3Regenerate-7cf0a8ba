@@ -33,7 +33,9 @@ workflow's saver.
   sigmas, the refiner noise, the upscale width and height, and a report.
   - `target`: short edge after upscaling (1080p = 1088, 2K = 1440, 4K = 2176
     px). The draft's aspect is kept on the 32 px grid, so a 768×1152 draft
-    becomes 1440×2176. Crop after decode if needed.
+    becomes 1440×2176. Crop after decode if needed. `custom` takes the short
+    edge from `short_edge` (a multiple of 32): refine at the output size so no
+    refined detail is scaled away afterwards.
   - `sigma_schedule`, `strength`, `steps`: the noise levels the refiner goes
     through. Refining mixes noise into the upscaled draft up to `strength` (σ,
     0 = clean, 1 = pure noise) and removes it again in `steps` passes. Lower
@@ -44,8 +46,13 @@ workflow's saver.
   - `seed`: the draft samples with the seed, refinement with seed + 1.
   - `windows`, `window_overlap`, `fuse_method`, `freenoise`: see Windows below.
     The window length is derived from the count.
+  - `clip_windows` (optional): refine a continuation draft in its clips' own
+    windows; see Clip windows below.
   - `tile_columns`, `tile_rows`, `tile_overlap`: the tile size is derived from
     the grid.
+- **H3 Regenerate Clip Windows**: one node per drafted clip, chained through
+  `previous`, for the plan's `clip_windows`. The first clip takes its total
+  frames; each continuation takes its new frames and its hidden overlap.
 - **Load H3 Latent Upscale Model (2D/3D)**: loads either MiniMax H3 latent
   upscaler for the core **MiniMax H3 Latent Upscale With Model** node; pick it
   by `model_name`.
@@ -125,6 +132,30 @@ Upstream refines a whole 124-frame clip in one window without tiles; windows
 and tiles here only save memory. `windows` 1 with a 1×1 grid matches upstream.
 
 To use the 3D upscaler, select its checkpoint in the upscale loader.
+
+## Clip windows
+
+A continuation draft samples clip 1 over its own frames, then each later clip
+over a window that starts its hidden overlap before the previous clip ends.
+Each clip has its own prompt, and H3 starts every window's timeline at 0. To
+refine such a draft as one latent, chain one H3 Regenerate Clip Windows node
+per clip into the plan, and combine the clips' conditionings in the same order
+with Conditioning (Combine). The plan then samples exactly the drafted windows,
+each with its own clip's conditioning, and fuses them over the hidden overlaps
+at every step. For clips of 345 frames and 340 new frames with a 39-frame
+overlap, the windows are frames 0–345 and 306–685. Prompt timestamps and
+first/last-frame anchors stay where the draft had them, and the join has no
+seam.
+
+The windows may differ in length. Core assigns the conditionings by window
+centre; the plan refuses clips so uneven that a window would get another
+clip's conditioning. FreeNoise stays off, because its shuffles assume one
+window length.
+
+For the refiner, give each clip its own Ref2VA conditioning at the refine
+size with `ref_image_size` max. The draft's conditioning matches the
+references to the draft's pixel area, which hides their fine detail from the
+refiner.
 
 ## Caveats
 

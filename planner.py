@@ -9,11 +9,13 @@ the model, and reports the result with a hash. Nothing depends on free memory.
 
 import json
 
+from . import clips
 from .plan import h3_shapes, resolve_shapes, summary
 from .tiles import GRID, PIXELS_PER_LATENT, apply_tiles, validate_spec
 
 # Short edge per target; 1080p and 4K compute on whole 32 px rows (1088, 2176) as upstream does. Crop after decode.
 TARGETS = {"1080p": 1088, "2K": 1440, "4K": 2176}
+CUSTOM = "custom"  # short edge from the short_edge setting, e.g. the output size, so nothing refined is scaled away
 REFINE_SHIFT = 6.0
 # Upstream's measured release setting: start 0.909375, then the shift-6 points 6/7 and 2/3.
 RELEASE_SIGMAS = [0.909375, 0.8571428571428571, 0.6666666666666666, 0.0]
@@ -26,9 +28,14 @@ def refine_seed(seed):
     return (seed + REFINE_SEED_OFFSET) % SEED_RANGE
 
 
-def target_size(width, height, target):
+def target_size(width, height, target, short_edge=None):
     """Upscale size keeping the draft's aspect: the short edge at the target, the long edge on the 32 px grid."""
-    short = TARGETS[target]
+    if target == CUSTOM:
+        if not short_edge or short_edge % GRID:
+            raise ValueError("A custom short edge must be a multiple of {} px, got {}".format(GRID, short_edge))
+        short = short_edge
+    else:
+        short = TARGETS[target]
     scale = short / min(width, height)
     if scale < 1:
         raise ValueError("The {}x{} draft is already larger than {}".format(width, height, target))
@@ -88,20 +95,41 @@ def apply_windows(model, latent_t, windows, overlap, fuse_method, freenoise):
     return model, length
 
 
+def apply_clip_windows(model, latent_t, windows, fuse_method):
+    """The drafted clips' own windows, each sampled with its own conditioning of a ConditioningCombine."""
+    import comfy.context_windows
+    clips.check_windows(windows, latent_t)
+    model = model.clone()
+    # context_length is the longest window, for core's memory estimate; the schedule sets the actual windows.
+    # FreeNoise spaces its shuffles by one window length, so it stays off for windows of different lengths.
+    model.model_options["context_handler"] = comfy.context_windows.IndexListContextHandler(
+        context_schedule=clips.schedule(windows), fuse_method=comfy.context_windows.get_matching_fuse_method(fuse_method),
+        context_length=max(b - a for a, b in windows), context_overlap=min(p[1] - n[0] for p, n in zip(windows, windows[1:])),
+        dim=2, freenoise=False, split_conds_to_windows=True, causal_window_fix=False)
+    comfy.context_windows.create_prepare_sampling_wrapper(model)
+    return model
+
+
 def make_plan(model, draft, seed, target, schedule, strength, steps, windows, window_overlap,
-              fuse_method, freenoise, tile_columns, tile_rows, tile_overlap):
+              fuse_method, freenoise, tile_columns, tile_rows, tile_overlap, clip_windows=None, short_edge=None):
     import torch
     video_shape, audio_shape = h3_shapes(draft)
     _, _, latent_t, lat_h, lat_w = video_shape
-    width, height = target_size(lat_w * PIXELS_PER_LATENT, lat_h * PIXELS_PER_LATENT, target)
+    width, height = target_size(lat_w * PIXELS_PER_LATENT, lat_h * PIXELS_PER_LATENT, target, short_edge)
     sigmas = refine_sigmas(schedule, strength, steps)
-    model, _ = apply_windows(model, latent_t, windows, window_overlap, fuse_method, freenoise)
+    if clip_windows is not None:
+        windows = len(clip_windows)
+        model = apply_clip_windows(model, latent_t, clip_windows, fuse_method)
+    else:
+        model, _ = apply_windows(model, latent_t, windows, window_overlap, fuse_method, freenoise)
     spec = validate_spec(tile_size(width, tile_columns, tile_overlap), tile_size(height, tile_rows, tile_overlap),
                          tile_overlap if tile_columns > 1 or tile_rows > 1 else 0)
     model = apply_tiles(model, spec)
     target_video = video_shape[:3] + (height // PIXELS_PER_LATENT, width // PIXELS_PER_LATENT)
     extra = {"seed": seed, "refine_seed": refine_seed(seed), "target": target,
              "sigma_schedule": schedule, "sigmas": sigmas}
+    if target == CUSTOM:
+        extra["short_edge"] = short_edge
     plan = resolve_shapes(model.model_options, target_video, audio_shape, steps=len(sigmas) - 1, extra=extra)
     if len(plan["windows"]) != windows:
         raise ValueError("The plan resolved to {} windows instead of {}".format(len(plan["windows"]), windows))
@@ -119,8 +147,8 @@ class H3RegeneratePlan:
             "draft": ("LATENT", {"tooltip": "The draft H3 AV latent, before upscaling. Its size and length set the plan."}),
             "seed": ("INT", {"default": 0, "min": 0, "max": 0xffffffffffffffff, "control_after_generate": True,
                              "tooltip": "The workflow's seed, also used by draft sampling. Refinement noise uses seed + 1."}),
-            "target": (list(TARGETS), {"default": "2K",
-                                       "tooltip": "Short edge after upscaling: 1080p = 1088, 2K = 1440, 4K = 2176 px. The draft's aspect is kept on the 32 px grid; crop after decode if needed."}),
+            "target": (list(TARGETS) + [CUSTOM], {"default": "2K",
+                                       "tooltip": "Short edge after upscaling: 1080p = 1088, 2K = 1440, 4K = 2176 px, or custom = short_edge. The draft's aspect is kept on the 32 px grid; crop after decode if needed."}),
             "sigma_schedule": (SCHEDULES, {"default": SCHEDULES[0],
                                            "tooltip": "Noise levels to refine through. 'release 3 steps' is upstream's measured default (0.909375, 0.857, 0.667, 0) and ignores strength and steps. 'shift-6 grid' derives them from strength and steps with upstream's rule."}),
             "strength": ("FLOAT", {"default": 0.7, "min": 0.05, "max": 0.99, "step": 0.005,
@@ -136,6 +164,10 @@ class H3RegeneratePlan:
             "tile_columns": ("INT", {"default": 2, "min": 1, "max": 16, "tooltip": "Spatial tiles across. Their size is derived."}),
             "tile_rows": ("INT", {"default": 2, "min": 1, "max": 16, "tooltip": "Spatial tiles down."}),
             "tile_overlap": ("INT", {"default": 128, "min": 0, "max": 4096, "step": GRID, "tooltip": "Pixels shared by neighbouring tiles."}),
+        }, "optional": {
+            "clip_windows": (clips.CLIP_WINDOWS, {"tooltip": "From H3 Regenerate Clip Windows: refine in the drafted clips' own windows, each with its own conditioning. Combine the clips' conditionings in the same order. Replaces windows and window_overlap; FreeNoise stays off."}),
+            "short_edge": ("INT", {"default": 1088, "min": GRID, "max": 8192, "step": GRID,
+                                   "tooltip": "custom target only: the short edge in pixels, a multiple of 32. Refining at the output size keeps every refined pixel."}),
         }}
 
     RETURN_TYPES = ("MODEL", "SIGMAS", "NOISE", "INT", "INT", "STRING", "STRING")
@@ -146,10 +178,10 @@ class H3RegeneratePlan:
                    "temporal windows and spatial tiles, applied to the model. Fixed by its inputs; never reads free memory.")
 
     def plan(self, model, draft, seed, target, sigma_schedule, strength, steps, windows, window_overlap,
-             fuse_method, freenoise, tile_columns, tile_rows, tile_overlap):
+             fuse_method, freenoise, tile_columns, tile_rows, tile_overlap, clip_windows=None, short_edge=1088):
         from comfy_extras.nodes_custom_sampler import Noise_RandomNoise
         model, sigmas, width, height, plan = make_plan(model, draft, seed, target, sigma_schedule, strength, steps,
                                                        windows, window_overlap, fuse_method, freenoise,
-                                                       tile_columns, tile_rows, tile_overlap)
+                                                       tile_columns, tile_rows, tile_overlap, clip_windows, short_edge)
         return (model, sigmas, Noise_RandomNoise(refine_seed(seed)), width, height,
                 json.dumps(plan, indent=1, sort_keys=True), summary(plan))
