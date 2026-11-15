@@ -54,6 +54,8 @@ inputs may still change.
 - **H3 Save AV Latent** / **H3 Load AV Latent**: lossless, hash-checked
   checkpoints of a joint video+audio latent, which the core latent nodes
   cannot store.
+- **H3 Wait For Saved Video**: passes a latent on only after a saver's `saved`
+  video is written, so a failed refine still leaves the draft video on disk.
 
 ## Workflow
 
@@ -79,6 +81,7 @@ windows. Each clip keeps its own reference and prompt. It also needs
 [ComfyUI-Minimax-H3-Continuation](https://github.com/ttulttul/ComfyUI-Minimax-H3-Continuation)
 and [FixedSoundtrack](https://github.com/bno84/ComfyUI-FixedSoundtrack). Load
 the song and both references, and write each clip's prompt on its subgraph.
+Refinement waits until the draft video is saved.
 
 ## Windows and tiles
 

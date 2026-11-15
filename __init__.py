@@ -3,6 +3,7 @@
 from .av_latent import H3LoadAVLatent, H3SaveAVLatent
 from .clips import H3RegenerateClipWindows
 from .lora import H3RegenerateLoraLoader
+from .order import H3WaitForSavedVideo
 from .plan import H3RegeneratePlanReport
 from .planner import H3RegeneratePlan
 from .tiles import H3RegenerateSpatialTiles
@@ -18,6 +19,7 @@ NODE_CLASS_MAPPINGS = {
     "H3RegeneratePlanReport": H3RegeneratePlanReport,
     "H3SaveAVLatent": H3SaveAVLatent,
     "H3LoadAVLatent": H3LoadAVLatent,
+    "H3WaitForSavedVideo": H3WaitForSavedVideo,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
     "H3RegenerateUpscaleModelLoader2D": "Load H3 Latent Upscale Model (2D/3D)",
@@ -28,6 +30,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "H3RegeneratePlanReport": "H3 Regenerate Plan Report",
     "H3SaveAVLatent": "H3 Save AV Latent",
     "H3LoadAVLatent": "H3 Load AV Latent",
+    "H3WaitForSavedVideo": "H3 Wait For Saved Video",
 }
 
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]

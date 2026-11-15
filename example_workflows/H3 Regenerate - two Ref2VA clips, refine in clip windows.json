@@ -1,15 +1,15 @@
 {
   "id": "27252608-02d7-5e4e-b91a-f5b3cf59c00d",
   "revision": 0,
-  "last_node_id": 130,
-  "last_link_id": 274,
+  "last_node_id": 131,
+  "last_link_id": 276,
   "nodes": [
     {
       "id": 1,
       "type": "PrimitiveInt",
       "pos": [
-        0,
-        0
+        -94,
+        818
       ],
       "size": [
         420,
@@ -46,8 +46,8 @@
       "id": 2,
       "type": "LoadAudio",
       "pos": [
-        0,
-        160
+        -95,
+        551
       ],
       "size": [
         420,
@@ -82,8 +82,8 @@
       "id": 39,
       "type": "LoadImage",
       "pos": [
-        0,
-        540
+        513,
+        397
       ],
       "size": [
         420,
@@ -125,8 +125,8 @@
       "id": 49,
       "type": "LoadImage",
       "pos": [
-        0,
-        970
+        1064,
+        400
       ],
       "size": [
         420,
@@ -168,8 +168,8 @@
       "id": 30,
       "type": "PreviewAny",
       "pos": [
-        500,
-        887
+        1048,
+        1
       ],
       "size": [
         440,
@@ -211,7 +211,7 @@
       ],
       "size": [
         420,
-        380
+        766
       ],
       "flags": {},
       "order": 5,
@@ -263,7 +263,9 @@
           "localized_name": "saved",
           "name": "saved",
           "type": "VIDEO",
-          "links": []
+          "links": [
+            276
+          ]
         }
       ],
       "title": "Save draft",
@@ -289,8 +291,8 @@
       "id": 71,
       "type": "H3RegenerateLoraLoader",
       "pos": [
-        1620,
-        600
+        2130,
+        -201
       ],
       "size": [
         420,
@@ -506,7 +508,7 @@
       ],
       "size": [
         420,
-        380
+        766
       ],
       "flags": {},
       "order": 9,
@@ -584,8 +586,8 @@
       "id": 122,
       "type": "a224a404-8404-5078-935f-d74c0088c05b",
       "pos": [
-        500,
-        0
+        -106,
+        -15
       ],
       "size": [
         440,
@@ -685,8 +687,8 @@
       "id": 123,
       "type": "37ef4e82-274f-5d42-a4b1-822eabe2b629",
       "pos": [
-        500,
-        470
+        496,
+        -5
       ],
       "size": [
         440,
@@ -811,12 +813,12 @@
       "id": 124,
       "type": "b90acc24-7620-5a4c-aae1-79a4a53ab74c",
       "pos": [
-        1020,
-        0
+        501,
+        902
       ],
       "size": [
-        518,
-        437
+        490,
+        478
       ],
       "flags": {},
       "order": 12,
@@ -940,12 +942,12 @@
       "id": 125,
       "type": "cf4cb67d-3c6a-54c9-a468-16f1a1a66ae5",
       "pos": [
-        1020,
-        513
+        1036,
+        844
       ],
       "size": [
-        525,
-        530
+        496,
+        551
       ],
       "flags": {},
       "order": 13,
@@ -1068,9 +1070,7 @@
           "type": "LATENT",
           "links": [
             244,
-            250,
-            263,
-            266
+            275
           ]
         },
         {
@@ -1434,8 +1434,8 @@
       "id": 130,
       "type": "MarkdownNote",
       "pos": [
-        -633,
-        7
+        -862,
+        -16
       ],
       "size": [
         562,
@@ -1449,8 +1449,57 @@
       "title": "START HERE",
       "properties": {},
       "widgets_values": [
-        "## START HERE\n\n**Two Ref2VA clips · fixed soundtrack · H3 Regenerate refine in the clips' own windows**\n\nPick the song and each clip's reference, and write each clip's prompt on its clip subgraph. One seed drives everything: clip 1 samples with the seed, clip 2 with seed + 1, and the refine with seed + 1.\n\n**Timing** (song, size and timing subgraph): clip 1 takes 17n + 5 total frames, clip 2 a multiple of 17 new frames. Clip 2 continues from clip 1's last hidden-overlap frames, so its prompt timeline starts there (see the timing table).\n\n**Draft:** clip 1, then clip 2 as a latent continuation, joined into one AV latent and saved as a checkpoint and a 24 fps draft video.\n\n**Refine:** one pass over the joined latent, in the draft's own windows (Clip Windows → Plan):\n- window 1 is clip 1's frames; window 2 is clip 2's window from its hidden overlap to the end;\n- each window gets its own clip's conditioning: the same prompt and references, re-encoded at the refine size with `ref_image_size` max, so the refiner sees the references in full detail;\n- the windows are fused over the overlap at every step, so the join has no seam, and every prompt timestamp and first/last-frame anchor stays where the draft had it.\n\n**Size:** the plan's `custom` target refines at the output size (`short_edge`, a multiple of 32: 896 here). Nothing is scaled afterwards.\n\n**Knobs:** the LoRA loader's `strength`, and the plan's `sigma_schedule` (`release 3 steps` starts at σ 0.909; `shift-6 grid` with `strength` and `steps` gives a lighter pass, e.g. 0.7 in 2 steps). Plan summary lists the windows and tiles actually sampled.\n\n**Audio:** the draft's audio latent is frozen and put back unchanged; both videos use the trimmed source song.\n"
+        "## START HERE\n\n**Two Ref2VA clips · fixed soundtrack · H3 Regenerate refine in the clips' own windows**\n\nPick the song and each clip's reference, and write each clip's prompt on its clip subgraph. One seed drives everything: clip 1 samples with the seed, clip 2 with seed + 1, and the refine with seed + 1.\n\n**Timing** (song, size and timing subgraph): clip 1 takes 17n + 5 total frames, clip 2 a multiple of 17 new frames. Clip 2 continues from clip 1's last hidden-overlap frames, so its prompt timeline starts there (see the timing table).\n\n**Draft:** clip 1, then clip 2 as a latent continuation, joined into one AV latent and saved as a checkpoint and a 24 fps draft video. Wait For Saved Video holds the refine back until the draft video is on disk.\n\n**Refine:** one pass over the joined latent, in the draft's own windows (Clip Windows → Plan):\n- window 1 is clip 1's frames; window 2 is clip 2's window from its hidden overlap to the end;\n- each window gets its own clip's conditioning: the same prompt and references, re-encoded at the refine size with `ref_image_size` max, so the refiner sees the references in full detail;\n- the windows are fused over the overlap at every step, so the join has no seam, and every prompt timestamp and first/last-frame anchor stays where the draft had it.\n\n**Size:** the plan's `custom` target refines at the output size (`short_edge`, a multiple of 32: 896 here). Nothing is scaled afterwards.\n\n**Knobs:** the LoRA loader's `strength`, and the plan's `sigma_schedule` (`release 3 steps` starts at σ 0.909; `shift-6 grid` with `strength` and `steps` gives a lighter pass, e.g. 0.7 in 2 steps). Plan summary lists the windows and tiles actually sampled.\n\n**Audio:** the draft's audio latent is frozen and put back unchanged; both videos use the trimmed source song.\n"
       ]
+    },
+    {
+      "id": 131,
+      "type": "H3WaitForSavedVideo",
+      "pos": [
+        1620,
+        980
+      ],
+      "size": [
+        420,
+        80
+      ],
+      "flags": {},
+      "order": 19,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "samples",
+          "name": "samples",
+          "type": "LATENT",
+          "link": 275
+        },
+        {
+          "localized_name": "saved",
+          "name": "saved",
+          "shape": 7,
+          "type": "VIDEO",
+          "link": 276
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "samples",
+          "name": "samples",
+          "type": "LATENT",
+          "links": [
+            250,
+            263,
+            266
+          ]
+        }
+      ],
+      "title": "Refine after the draft video is saved",
+      "properties": {
+        "Node name for S&R": "H3WaitForSavedVideo",
+        "cnr_id": "comfyui-h3regenerate",
+        "ver": "0.1.0"
+      },
+      "widgets_values": []
     }
   ],
   "links": [
@@ -1752,7 +1801,7 @@
     ],
     [
       250,
-      125,
+      131,
       0,
       72,
       1,
@@ -1872,7 +1921,7 @@
     ],
     [
       263,
-      125,
+      131,
       0,
       128,
       0,
@@ -1896,7 +1945,7 @@
     ],
     [
       266,
-      125,
+      131,
       0,
       129,
       0,
@@ -1964,6 +2013,22 @@
       0,
       99,
       0,
+      "VIDEO"
+    ],
+    [
+      275,
+      125,
+      0,
+      131,
+      0,
+      "LATENT"
+    ],
+    [
+      276,
+      68,
+      1,
+      131,
+      1,
       "VIDEO"
     ]
   ],
