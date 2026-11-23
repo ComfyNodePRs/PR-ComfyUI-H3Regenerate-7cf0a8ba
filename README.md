@@ -94,8 +94,11 @@ costs windows × tiles forwards.
 Windows are aligned to H3's latent chunks, so the model sees each one as an
 ordinary clip.
 
-Upstream refines a whole clip in one window without tiles. Windows and tiles
-here only save memory; 1 window with a 1×1 grid matches upstream.
+Upstream refines a whole clip in one window without tiles; 1 window with a
+1×1 grid matches it. Attention grows with the square of window length, but
+overlaps are computed twice. On a 42-token clip, two windows overlapping by
+12 tokens cost slightly more than one window; overlapping by 2, about a fifth
+less.
 
 ## Clip windows
 
