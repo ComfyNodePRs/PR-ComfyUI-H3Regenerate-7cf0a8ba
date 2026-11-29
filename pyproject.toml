@@ -12,4 +12,5 @@ Repository = "https://github.com/bno84/ComfyUI-H3Regenerate"
 [tool.comfy]
 PublisherId = "bno84"
 DisplayName = "H3 Regenerate"
+Icon = "https://raw.githubusercontent.com/bno84/ComfyUI-H3Regenerate/main/docs/icon.png"
 "requires-comfyui" = ">=0.44.0"  # CI tests 0.44.0, the first release with the H3 nodes used.

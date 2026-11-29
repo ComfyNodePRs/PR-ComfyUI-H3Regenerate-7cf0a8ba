@@ -1,0 +1,319 @@
+{
+  "H3RegenerateUpscaleModelLoader2D": {
+    "inputs": {
+      "required": {
+        "model_name": [
+          "COMBO",
+          null
+        ],
+        "sharpness": [
+          "INT",
+          1
+        ],
+        "dtype": [
+          "COMBO",
+          "auto"
+        ],
+        "chunk_frames": [
+          "INT",
+          0
+        ]
+      },
+      "optional": {}
+    },
+    "outputs": [
+      [
+        "LATENT_UPSCALE_MODEL",
+        "upscale_model"
+      ],
+      [
+        "STRING",
+        "report"
+      ]
+    ]
+  },
+  "H3RegenerateLoraLoader": {
+    "inputs": {
+      "required": {
+        "model": [
+          "MODEL",
+          null
+        ],
+        "lora_name": [
+          "COMBO",
+          null
+        ],
+        "strength": [
+          "FLOAT",
+          1.0
+        ]
+      },
+      "optional": {}
+    },
+    "outputs": [
+      [
+        "MODEL",
+        "model"
+      ],
+      [
+        "STRING",
+        "report"
+      ]
+    ]
+  },
+  "H3RegeneratePlan": {
+    "inputs": {
+      "required": {
+        "model": [
+          "MODEL",
+          null
+        ],
+        "draft": [
+          "LATENT",
+          null
+        ],
+        "seed": [
+          "INT",
+          0
+        ],
+        "target": [
+          "COMBO",
+          "2K"
+        ],
+        "sigma_schedule": [
+          "COMBO",
+          "release 3 steps"
+        ],
+        "strength": [
+          "FLOAT",
+          0.7
+        ],
+        "steps": [
+          "INT",
+          2
+        ],
+        "windows": [
+          "INT",
+          2
+        ],
+        "window_overlap": [
+          "INT",
+          12
+        ],
+        "fuse_method": [
+          "COMBO",
+          "pyramid"
+        ],
+        "freenoise": [
+          "BOOLEAN",
+          true
+        ],
+        "tile_columns": [
+          "INT",
+          2
+        ],
+        "tile_rows": [
+          "INT",
+          2
+        ],
+        "tile_overlap": [
+          "INT",
+          128
+        ]
+      },
+      "optional": {
+        "clip_windows": [
+          "H3_CLIP_WINDOWS",
+          null
+        ],
+        "short_edge": [
+          "INT",
+          1088
+        ]
+      }
+    },
+    "outputs": [
+      [
+        "MODEL",
+        "model"
+      ],
+      [
+        "SIGMAS",
+        "sigmas"
+      ],
+      [
+        "NOISE",
+        "noise"
+      ],
+      [
+        "INT",
+        "width"
+      ],
+      [
+        "INT",
+        "height"
+      ],
+      [
+        "STRING",
+        "plan_json"
+      ],
+      [
+        "STRING",
+        "summary"
+      ]
+    ]
+  },
+  "H3RegenerateClipWindows": {
+    "inputs": {
+      "required": {
+        "frames": [
+          "INT",
+          124
+        ],
+        "overlap_frames": [
+          "INT",
+          39
+        ]
+      },
+      "optional": {
+        "previous": [
+          "H3_CLIP_WINDOWS",
+          null
+        ]
+      }
+    },
+    "outputs": [
+      [
+        "H3_CLIP_WINDOWS",
+        "clip_windows"
+      ]
+    ]
+  },
+  "H3RegenerateSpatialTiles": {
+    "inputs": {
+      "required": {
+        "model": [
+          "MODEL",
+          null
+        ],
+        "tile_width": [
+          "INT",
+          1152
+        ],
+        "tile_height": [
+          "INT",
+          800
+        ],
+        "overlap": [
+          "INT",
+          128
+        ]
+      },
+      "optional": {}
+    },
+    "outputs": [
+      [
+        "MODEL",
+        "MODEL"
+      ]
+    ]
+  },
+  "H3RegeneratePlanReport": {
+    "inputs": {
+      "required": {
+        "model": [
+          "MODEL",
+          null
+        ],
+        "latent": [
+          "LATENT",
+          null
+        ]
+      },
+      "optional": {
+        "sigmas": [
+          "SIGMAS",
+          null
+        ]
+      }
+    },
+    "outputs": [
+      [
+        "STRING",
+        "plan_json"
+      ],
+      [
+        "STRING",
+        "summary"
+      ]
+    ]
+  },
+  "H3SaveAVLatent": {
+    "inputs": {
+      "required": {
+        "samples": [
+          "LATENT",
+          null
+        ],
+        "filename_prefix": [
+          "STRING",
+          "latents/h3/regenerate"
+        ]
+      },
+      "optional": {}
+    },
+    "outputs": [
+      [
+        "LATENT",
+        "samples"
+      ],
+      [
+        "STRING",
+        "manifest"
+      ]
+    ]
+  },
+  "H3LoadAVLatent": {
+    "inputs": {
+      "required": {
+        "latent": [
+          "COMBO",
+          null
+        ]
+      },
+      "optional": {}
+    },
+    "outputs": [
+      [
+        "LATENT",
+        "samples"
+      ],
+      [
+        "STRING",
+        "manifest"
+      ]
+    ]
+  },
+  "H3WaitForSavedVideo": {
+    "inputs": {
+      "required": {
+        "samples": [
+          "LATENT",
+          null
+        ]
+      },
+      "optional": {
+        "saved": [
+          "VIDEO",
+          null
+        ]
+      }
+    },
+    "outputs": [
+      [
+        "LATENT",
+        "samples"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400" role="img" aria-labelledby="title desc">
+  <title id="title">H3 Regenerate</title>
+  <desc id="desc">A small stepped draft frame expands into a larger, sharply defined video frame on a charcoal tile.</desc>
+
+  <!-- The charcoal tile and inset border match the other node packs. -->
+  <rect width="400" height="400" rx="64" fill="#242424"/>
+  <rect x="16" y="16" width="368" height="368" rx="50" fill="none" stroke="#383838" stroke-width="2"/>
+
+  <!-- A stepped ridge represents the low-resolution draft. -->
+  <rect x="60" y="83" width="132" height="94" rx="12" fill="none" stroke="#B6A0D4" stroke-width="12"/>
+  <path d="M80 156V143H100V130H120V117H140V104H156V121H172V156Z" fill="#E5E0D6"/>
+
+  <!-- The same ridge resolves into a clean silhouette in the enlarged frame. -->
+  <rect x="145" y="155" width="195" height="142" rx="16" fill="#242424" stroke="#B6A0D4" stroke-width="14"/>
+  <path d="M169 271V251L253 181L316 241V271Z" fill="#E5E0D6"/>
+
+  <!-- The arrow connects the two stages of refinement. -->
+  <path d="M78 209V228Q78 244 94 244H119M107 232L119 244L107 256" fill="none" stroke="#B6A0D4" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
